@@ -1,0 +1,7 @@
+F8 multiplication, per element        0.0033 us
+F8 squaring, per element              0.0026 us
+variable-base (GLV), per element        8.87 us   (scalar 55.90)
+fixed-base g, per element               1.76 us   (scalar 9.13)
+decode with validation, per element     0.90 us   (scalar 8.75)
+SHAKE256 x8, 100 B in, 24 out, per message  0.079 us
+(sink 1)

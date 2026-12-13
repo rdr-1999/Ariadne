@@ -1,0 +1,384 @@
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=16 (4 VOLE keys); 1 thread(s), 5 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries; LPN: noise weight 128 per key, expander weight 40, code length 265216, 6144 GGM OTs
+  rep 0: ok (2048 matches)
+    VOLE   V1 (S)  0.062 s  V2 (R)  0.276 s  V3 (S)  0.264 s  V4 (R)  0.213 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.025 s  cpu   0.025 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.961 s  cpu   0.961 s     5.598 MB
+    M4 (R)      wall   3.552 s  cpu   3.552 s     0.097 MB
+    M5 (S)      wall   0.477 s  cpu   0.477 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.939 s, edge check 1.370 s
+  rep 1: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.272 s  V3 (S)  0.254 s  V4 (R)  0.211 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.096 s  cpu   0.096 s     0.097 MB
+    M3 (S)      wall   0.976 s  cpu   0.976 s     5.597 MB
+    M4 (R)      wall   3.554 s  cpu   3.554 s     0.097 MB
+    M5 (S)      wall   0.477 s  cpu   0.477 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.941 s, edge check 1.370 s
+  rep 2: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.270 s  V3 (S)  0.253 s  V4 (R)  0.213 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.977 s  cpu   0.977 s     5.599 MB
+    M4 (R)      wall   3.550 s  cpu   3.550 s     0.097 MB
+    M5 (S)      wall   0.476 s  cpu   0.476 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.937 s, edge check 1.371 s
+  rep 3: ok (2047 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.271 s  V3 (S)  0.254 s  V4 (R)  0.211 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.096 s  cpu   0.096 s     0.097 MB
+    M3 (S)      wall   0.960 s  cpu   0.960 s     5.598 MB
+    M4 (R)      wall   3.553 s  cpu   3.552 s     0.097 MB
+    M5 (S)      wall   0.479 s  cpu   0.479 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.939 s, edge check 1.371 s
+  rep 4: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.269 s  V3 (S)  0.252 s  V4 (R)  0.213 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.967 s  cpu   0.967 s     5.598 MB
+    M4 (R)      wall   3.552 s  cpu   3.551 s     0.097 MB
+    M5 (S)      wall   0.478 s  cpu   0.478 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.938 s, edge check 1.372 s
+  communication: protocol 10.571 MB + VOLE 12.431 MB = 23.002 MB
+  compute (median of 5): sender 1.785 s, receiver 4.189 s, total 5.969 s (min 5.962, max 5.983)
+  network model: LAN 5.989 s, WAN 6.732 s
+  peak memory (both parties in one process): 124 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=23.002 proto_mb=10.571 vole_mb=12.431 compute_s=5.969 sender_s=1.785 receiver_s=4.189 edge_s=1.371 lan_s=5.989 wan_s=6.732 rss_mb=124 reps=5 check=ok
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=16 (4 VOLE keys); 1 thread(s), 5 rep(s), VOLE dealer, uniform points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries
+  rep 0: ok (2048 matches)
+    keygen (S)  wall   0.005 s  cpu   0.005 s     0.000 MB
+    M1 (S)      wall   0.029 s  cpu   0.029 s     0.185 MB
+    M2 (R)      wall   0.098 s  cpu   0.098 s     0.097 MB
+    M3 (S)      wall   0.978 s  cpu   0.978 s     5.598 MB
+    M4 (R)      wall   3.550 s  cpu   3.549 s     0.097 MB
+    M5 (S)      wall   0.476 s  cpu   0.476 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.940 s, edge check 1.367 s
+  rep 1: ok (2048 matches)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.095 s  cpu   0.095 s     0.097 MB
+    M3 (S)      wall   1.007 s  cpu   1.007 s     5.597 MB
+    M4 (R)      wall   3.547 s  cpu   3.547 s     0.097 MB
+    M5 (S)      wall   0.478 s  cpu   0.478 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.243 s, Y values 1.941 s, edge check 1.363 s
+  rep 2: ok (2048 matches)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.939 s  cpu   0.939 s     5.599 MB
+    M4 (R)      wall   3.546 s  cpu   3.546 s     0.097 MB
+    M5 (S)      wall   0.478 s  cpu   0.478 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.940 s, edge check 1.365 s
+  rep 3: ok (2047 matches)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.093 s  cpu   0.093 s     0.097 MB
+    M3 (S)      wall   0.973 s  cpu   0.973 s     5.598 MB
+    M4 (R)      wall   3.545 s  cpu   3.545 s     0.097 MB
+    M5 (S)      wall   0.477 s  cpu   0.477 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.243 s, Y values 1.939 s, edge check 1.364 s
+  rep 4: ok (2048 matches)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.958 s  cpu   0.958 s     5.598 MB
+    M4 (R)      wall   3.547 s  cpu   3.547 s     0.097 MB
+    M5 (S)      wall   0.479 s  cpu   0.479 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.940 s, edge check 1.364 s
+  communication: protocol 10.571 MB + VOLE 0.000 MB = 10.571 MB
+  compute (median of 5): sender 1.473 s, receiver 3.698 s, total 5.170 s (min 5.137, max 5.209)
+  network model: LAN 5.179 s, WAN 5.592 s
+  peak memory (both parties in one process): 120 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=0 lpn_kb=0 threads=1 vole=dealer mode=full dist=uniform edge=fixed comm_mb=10.571 proto_mb=10.571 vole_mb=0.000 compute_s=5.170 sender_s=1.473 receiver_s=3.698 edge_s=1.364 lan_s=5.179 wan_s=5.592 rss_mb=120 reps=5 check=ok
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=1 (64 VOLE keys); 1 thread(s), 5 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries; LPN: noise weight 128 per key, expander weight 40, code length 16640, 65536 GGM OTs
+  rep 0: ok (2048 matches)
+    VOLE   V1 (S)  0.822 s  V2 (R)  2.311 s  V3 (S)  0.648 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   75.863 MB (V1 1.023, V2 72.586, V3 2.250, V4+V5 0.0039)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.024 s  cpu   0.024 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.984 s  cpu   0.984 s     5.598 MB
+    M4 (R)      wall   3.550 s  cpu   3.549 s     0.097 MB
+    M5 (S)      wall   0.475 s  cpu   0.475 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.943 s, edge check 1.364 s
+  rep 1: ok (2048 matches)
+    VOLE   V1 (S)  0.818 s  V2 (R)  2.271 s  V3 (S)  0.637 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   75.863 MB (V1 1.023, V2 72.586, V3 2.250, V4+V5 0.0039)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.950 s  cpu   0.950 s     5.597 MB
+    M4 (R)      wall   3.549 s  cpu   3.548 s     0.097 MB
+    M5 (S)      wall   0.477 s  cpu   0.477 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.243 s, Y values 1.941 s, edge check 1.365 s
+  rep 2: ok (2048 matches)
+    VOLE   V1 (S)  0.816 s  V2 (R)  2.283 s  V3 (S)  0.638 s  V4 (R)  0.194 s  check+V5 (S)  0.000 s  |   75.863 MB (V1 1.023, V2 72.586, V3 2.250, V4+V5 0.0039)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.981 s  cpu   0.981 s     5.599 MB
+    M4 (R)      wall   3.545 s  cpu   3.545 s     0.097 MB
+    M5 (S)      wall   0.475 s  cpu   0.474 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.241 s, Y values 1.940 s, edge check 1.364 s
+  rep 3: ok (2047 matches)
+    VOLE   V1 (S)  0.814 s  V2 (R)  2.287 s  V3 (S)  0.645 s  V4 (R)  0.194 s  check+V5 (S)  0.000 s  |   75.863 MB (V1 1.023, V2 72.586, V3 2.250, V4+V5 0.0039)
+    keygen (S)  wall   0.002 s  cpu   0.002 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.096 s  cpu   0.096 s     0.097 MB
+    M3 (S)      wall   0.959 s  cpu   0.959 s     5.598 MB
+    M4 (R)      wall   3.549 s  cpu   3.548 s     0.097 MB
+    M5 (S)      wall   0.475 s  cpu   0.474 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.943 s, edge check 1.363 s
+  rep 4: ok (2048 matches)
+    VOLE   V1 (S)  0.812 s  V2 (R)  2.281 s  V3 (S)  0.644 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   75.863 MB (V1 1.023, V2 72.586, V3 2.250, V4+V5 0.0039)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.094 s  cpu   0.094 s     0.097 MB
+    M3 (S)      wall   0.984 s  cpu   0.984 s     5.598 MB
+    M4 (R)      wall   3.552 s  cpu   3.552 s     0.097 MB
+    M5 (S)      wall   0.477 s  cpu   0.477 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.944 s, edge check 1.366 s
+  communication: protocol 10.571 MB + VOLE 75.863 MB = 86.434 MB
+  compute (median of 5): sender 2.933 s, receiver 6.182 s, total 9.106 s (min 9.072, max 9.161)
+  network model: LAN 9.179 s, WAN 11.199 s
+  peak memory (both parties in one process): 386 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=1 keys=64 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=86.434 proto_mb=10.571 vole_mb=75.863 compute_s=9.106 sender_s=2.933 receiver_s=6.182 edge_s=1.364 lan_s=9.179 wan_s=11.199 rss_mb=386 reps=5 check=ok
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=16 (4 VOLE keys); 1 thread(s), 5 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries; LPN: noise weight 64 per key, expander weight 40, code length 265152, 3328 GGM OTs
+  rep 0: ok (2048 matches)
+    VOLE   V1 (S)  0.062 s  V2 (R)  0.259 s  V3 (S)  0.258 s  V4 (R)  0.212 s  check+V5 (S)  0.000 s  |   10.325 MB (V1 0.072, V2 10.144, V3 0.109, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.025 s  cpu   0.025 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.951 s  cpu   0.951 s     5.598 MB
+    M4 (R)      wall   3.547 s  cpu   3.547 s     0.097 MB
+    M5 (S)      wall   0.479 s  cpu   0.479 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.243 s, Y values 1.939 s, edge check 1.365 s
+  rep 1: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.253 s  V3 (S)  0.255 s  V4 (R)  0.202 s  check+V5 (S)  0.000 s  |   10.325 MB (V1 0.072, V2 10.144, V3 0.109, V4+V5 0.0002)
+    keygen (S)  wall   0.002 s  cpu   0.002 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.970 s  cpu   0.970 s     5.597 MB
+    M4 (R)      wall   3.546 s  cpu   3.546 s     0.097 MB
+    M5 (S)      wall   0.480 s  cpu   0.480 s     4.594 MB
+    finish (R)  wall   0.060 s  cpu   0.060 s
+    M4 phases: proof checks 0.243 s, Y values 1.939 s, edge check 1.365 s
+  rep 2: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.253 s  V3 (S)  0.255 s  V4 (R)  0.202 s  check+V5 (S)  0.000 s  |   10.325 MB (V1 0.072, V2 10.144, V3 0.109, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.949 s  cpu   0.949 s     5.599 MB
+    M4 (R)      wall   3.550 s  cpu   3.549 s     0.097 MB
+    M5 (S)      wall   0.480 s  cpu   0.480 s     4.594 MB
+    finish (R)  wall   0.060 s  cpu   0.060 s
+    M4 phases: proof checks 0.242 s, Y values 1.940 s, edge check 1.368 s
+  rep 3: ok (2047 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.253 s  V3 (S)  0.256 s  V4 (R)  0.202 s  check+V5 (S)  0.000 s  |   10.325 MB (V1 0.072, V2 10.144, V3 0.109, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.093 s  cpu   0.093 s     0.097 MB
+    M3 (S)      wall   0.948 s  cpu   0.948 s     5.598 MB
+    M4 (R)      wall   3.548 s  cpu   3.548 s     0.097 MB
+    M5 (S)      wall   0.480 s  cpu   0.480 s     4.594 MB
+    finish (R)  wall   0.059 s  cpu   0.059 s
+    M4 phases: proof checks 0.242 s, Y values 1.940 s, edge check 1.366 s
+  rep 4: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.254 s  V3 (S)  0.255 s  V4 (R)  0.203 s  check+V5 (S)  0.000 s  |   10.325 MB (V1 0.072, V2 10.144, V3 0.109, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.093 s  cpu   0.093 s     0.097 MB
+    M3 (S)      wall   0.954 s  cpu   0.954 s     5.598 MB
+    M4 (R)      wall   3.548 s  cpu   3.548 s     0.097 MB
+    M5 (S)      wall   0.481 s  cpu   0.481 s     4.594 MB
+    finish (R)  wall   0.060 s  cpu   0.060 s
+    M4 phases: proof checks 0.243 s, Y values 1.938 s, edge check 1.367 s
+  communication: protocol 10.571 MB + VOLE 10.325 MB = 20.896 MB
+  compute (median of 5): sender 1.770 s, receiver 4.157 s, total 5.928 s (min 5.919, max 5.944)
+  network model: LAN 5.946 s, WAN 6.646 s
+  peak memory (both parties in one process): 123 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=64 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=20.896 proto_mb=10.571 vole_mb=10.325 compute_s=5.928 sender_s=1.770 receiver_s=4.157 edge_s=1.366 lan_s=5.946 wan_s=6.646 rss_mb=123 reps=5 check=ok
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=16 (4 VOLE keys); 1 thread(s), 5 rep(s), VOLE lpn, clustered points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries; LPN: noise weight 128 per key, expander weight 40, code length 265216, 6144 GGM OTs
+  rep 0: ok (600868 matches)
+    VOLE   V1 (S)  0.061 s  V2 (R)  0.278 s  V3 (S)  0.264 s  V4 (R)  0.213 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.025 s  cpu   0.025 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.972 s  cpu   0.972 s     5.598 MB
+    M4 (R)      wall   3.546 s  cpu   3.546 s     0.097 MB
+    M5 (S)      wall   0.310 s  cpu   0.310 s     4.594 MB
+    finish (R)  wall   0.818 s  cpu   0.818 s
+    M4 phases: proof checks 0.243 s, Y values 1.940 s, edge check 1.363 s
+  rep 1: ok (591783 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.253 s  V3 (S)  0.255 s  V4 (R)  0.208 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.967 s  cpu   0.967 s     5.597 MB
+    M4 (R)      wall   3.543 s  cpu   3.543 s     0.097 MB
+    M5 (S)      wall   0.299 s  cpu   0.299 s     4.594 MB
+    finish (R)  wall   0.772 s  cpu   0.772 s
+    M4 phases: proof checks 0.242 s, Y values 1.938 s, edge check 1.362 s
+  rep 2: ok (583478 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.252 s  V3 (S)  0.266 s  V4 (R)  0.208 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.974 s  cpu   0.974 s     5.599 MB
+    M4 (R)      wall   3.541 s  cpu   3.541 s     0.097 MB
+    M5 (S)      wall   0.297 s  cpu   0.297 s     4.594 MB
+    finish (R)  wall   0.754 s  cpu   0.754 s
+    M4 phases: proof checks 0.241 s, Y values 1.938 s, edge check 1.362 s
+  rep 3: ok (584161 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.253 s  V3 (S)  0.253 s  V4 (R)  0.208 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.975 s  cpu   0.975 s     5.598 MB
+    M4 (R)      wall   3.546 s  cpu   3.546 s     0.097 MB
+    M5 (S)      wall   0.302 s  cpu   0.302 s     4.594 MB
+    finish (R)  wall   0.756 s  cpu   0.756 s
+    M4 phases: proof checks 0.243 s, Y values 1.937 s, edge check 1.366 s
+  rep 4: ok (589555 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.278 s  V3 (S)  0.264 s  V4 (R)  0.203 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.022 s  cpu   0.022 s     0.185 MB
+    M2 (R)      wall   0.092 s  cpu   0.092 s     0.097 MB
+    M3 (S)      wall   0.971 s  cpu   0.971 s     5.598 MB
+    M4 (R)      wall   3.541 s  cpu   3.541 s     0.097 MB
+    M5 (S)      wall   0.303 s  cpu   0.303 s     4.594 MB
+    finish (R)  wall   0.795 s  cpu   0.795 s
+    M4 phases: proof checks 0.242 s, Y values 1.938 s, edge check 1.361 s
+  communication: protocol 10.571 MB + VOLE 12.431 MB = 23.002 MB
+  compute (median of 5): sender 1.616 s, receiver 4.869 s, total 6.470 s (min 6.464, max 6.581)
+  network model: LAN 6.490 s, WAN 7.233 s
+  peak memory (both parties in one process): 211 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=clustered edge=fixed comm_mb=23.002 proto_mb=10.571 vole_mb=12.431 compute_s=6.470 sender_s=1.616 receiver_s=4.869 edge_s=1.362 lan_s=6.490 wan_s=7.233 rss_mb=211 reps=5 check=ok
+Ariadne (semi-honest variant): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=0 w=16 (4 VOLE keys); 1 thread(s), 5 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 36 nodes per instance, 0 classes, M' = 200704 table entries; LPN: noise weight 128 per key, expander weight 40, code length 262272, 6144 GGM OTs
+  rep 0: ok (2048 matches)
+    VOLE   V1 (S)  0.061 s  V2 (R)  0.274 s  V3 (S)  0.262 s  V4 (R)  0.211 s  check+V5 (S)  0.000 s  |   12.341 MB (V1 0.072, V2 12.066, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.000 s  cpu   0.000 s     0.000 MB
+    M2 (R)      wall   0.041 s  cpu   0.041 s     0.004 MB
+    M3 (S)      wall   1.266 s  cpu   1.266 s     9.234 MB
+    M4 (R)      wall   1.952 s  cpu   1.952 s     0.000 MB
+    finish (R)  wall   0.058 s  cpu   0.058 s
+  rep 1: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.268 s  V3 (S)  0.262 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   12.341 MB (V1 0.072, V2 12.066, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.000 s  cpu   0.000 s     0.000 MB
+    M2 (R)      wall   0.044 s  cpu   0.044 s     0.004 MB
+    M3 (S)      wall   1.269 s  cpu   1.269 s     9.234 MB
+    M4 (R)      wall   1.952 s  cpu   1.952 s     0.000 MB
+    finish (R)  wall   0.057 s  cpu   0.057 s
+  rep 2: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.270 s  V3 (S)  0.262 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   12.341 MB (V1 0.072, V2 12.066, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.000 s  cpu   0.000 s     0.000 MB
+    M2 (R)      wall   0.044 s  cpu   0.044 s     0.004 MB
+    M3 (S)      wall   1.269 s  cpu   1.269 s     9.234 MB
+    M4 (R)      wall   1.951 s  cpu   1.951 s     0.000 MB
+    finish (R)  wall   0.057 s  cpu   0.057 s
+  rep 3: ok (2047 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.270 s  V3 (S)  0.262 s  V4 (R)  0.195 s  check+V5 (S)  0.000 s  |   12.341 MB (V1 0.072, V2 12.066, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.000 s  cpu   0.000 s     0.000 MB
+    M2 (R)      wall   0.044 s  cpu   0.044 s     0.004 MB
+    M3 (S)      wall   1.267 s  cpu   1.267 s     9.234 MB
+    M4 (R)      wall   1.952 s  cpu   1.952 s     0.000 MB
+    finish (R)  wall   0.058 s  cpu   0.058 s
+  rep 4: ok (2048 matches)
+    VOLE   V1 (S)  0.057 s  V2 (R)  0.271 s  V3 (S)  0.261 s  V4 (R)  0.198 s  check+V5 (S)  0.000 s  |   12.341 MB (V1 0.072, V2 12.066, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.003 s  cpu   0.003 s     0.000 MB
+    M1 (S)      wall   0.000 s  cpu   0.000 s     0.000 MB
+    M2 (R)      wall   0.044 s  cpu   0.044 s     0.004 MB
+    M3 (S)      wall   1.270 s  cpu   1.270 s     9.234 MB
+    M4 (R)      wall   1.953 s  cpu   1.953 s     0.000 MB
+    finish (R)  wall   0.057 s  cpu   0.057 s
+  communication: protocol 9.238 MB + VOLE 12.341 MB = 21.579 MB
+  compute (median of 5): sender 1.591 s, receiver 2.519 s, total 4.109 s (min 4.108, max 4.126)
+  network model: LAN 4.127 s, WAN 4.761 s
+  peak memory (both parties in one process): 112 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=semi dist=uniform edge=none comm_mb=21.579 proto_mb=9.238 vole_mb=12.341 compute_s=4.109 sender_s=1.591 receiver_s=2.519 edge_s=0.000 lan_s=4.127 wan_s=4.761 rss_mb=112 reps=5 check=ok
+Ariadne (malicious): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} (m=6, f=7) beta=9 lam_link=46 w=16 (4 VOLE keys); 32 thread(s), 5 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 41 nodes per instance, 3092 classes, M' = 200704 table entries; LPN: noise weight 128 per key, expander weight 40, code length 265216, 6144 GGM OTs
+  rep 0: ok (2048 matches)
+    VOLE   V1 (S)  0.010 s  V2 (R)  0.066 s  V3 (S)  0.054 s  V4 (R)  0.054 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.002 s  cpu   0.002 s     0.000 MB
+    M1 (S)      wall   0.009 s  cpu   0.037 s     0.185 MB
+    M2 (R)      wall   0.006 s  cpu   0.111 s     0.097 MB
+    M3 (S)      wall   0.116 s  cpu   1.052 s     5.598 MB
+    M4 (R)      wall   0.179 s  cpu   3.697 s     0.097 MB
+    M5 (S)      wall   0.055 s  cpu   0.559 s     4.594 MB
+    finish (R)  wall   0.011 s  cpu   0.087 s
+    M4 phases: proof checks 0.042 s, Y values 0.070 s, edge check 0.067 s
+  rep 1: ok (2048 matches)
+    VOLE   V1 (S)  0.005 s  V2 (R)  0.056 s  V3 (S)  0.054 s  V4 (R)  0.048 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.007 s  cpu   0.036 s     0.185 MB
+    M2 (R)      wall   0.011 s  cpu   0.113 s     0.097 MB
+    M3 (S)      wall   0.118 s  cpu   1.049 s     5.597 MB
+    M4 (R)      wall   0.176 s  cpu   3.675 s     0.097 MB
+    M5 (S)      wall   0.055 s  cpu   0.556 s     4.594 MB
+    finish (R)  wall   0.011 s  cpu   0.087 s
+    M4 phases: proof checks 0.043 s, Y values 0.067 s, edge check 0.066 s
+  rep 2: ok (2048 matches)
+    VOLE   V1 (S)  0.004 s  V2 (R)  0.060 s  V3 (S)  0.055 s  V4 (R)  0.053 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.006 s  cpu   0.034 s     0.185 MB
+    M2 (R)      wall   0.007 s  cpu   0.107 s     0.097 MB
+    M3 (S)      wall   0.122 s  cpu   1.064 s     5.599 MB
+    M4 (R)      wall   0.175 s  cpu   3.666 s     0.097 MB
+    M5 (S)      wall   0.054 s  cpu   0.558 s     4.594 MB
+    finish (R)  wall   0.011 s  cpu   0.088 s
+    M4 phases: proof checks 0.042 s, Y values 0.067 s, edge check 0.065 s
+  rep 3: ok (2047 matches)
+    VOLE   V1 (S)  0.005 s  V2 (R)  0.051 s  V3 (S)  0.054 s  V4 (R)  0.051 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.006 s  cpu   0.006 s     0.000 MB
+    M1 (S)      wall   0.006 s  cpu   0.033 s     0.185 MB
+    M2 (R)      wall   0.010 s  cpu   0.110 s     0.097 MB
+    M3 (S)      wall   0.121 s  cpu   1.057 s     5.598 MB
+    M4 (R)      wall   0.178 s  cpu   3.676 s     0.097 MB
+    M5 (S)      wall   0.054 s  cpu   0.551 s     4.594 MB
+    finish (R)  wall   0.011 s  cpu   0.084 s
+    M4 phases: proof checks 0.044 s, Y values 0.068 s, edge check 0.065 s
+  rep 4: ok (2048 matches)
+    VOLE   V1 (S)  0.005 s  V2 (R)  0.052 s  V3 (S)  0.054 s  V4 (R)  0.049 s  check+V5 (S)  0.000 s  |   12.431 MB (V1 0.072, V2 12.156, V3 0.203, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.006 s  cpu   0.035 s     0.185 MB
+    M2 (R)      wall   0.006 s  cpu   0.112 s     0.097 MB
+    M3 (S)      wall   0.121 s  cpu   1.060 s     5.598 MB
+    M4 (R)      wall   0.177 s  cpu   3.666 s     0.097 MB
+    M5 (S)      wall   0.053 s  cpu   0.566 s     4.594 MB
+    finish (R)  wall   0.011 s  cpu   0.088 s
+    M4 phases: proof checks 0.042 s, Y values 0.068 s, edge check 0.067 s
+  communication: protocol 10.571 MB + VOLE 12.431 MB = 23.002 MB
+  compute (median of 5): sender 0.243 s, receiver 0.302 s, total 0.546 s (min 0.536, max 0.563)
+  network model: LAN 0.565 s, WAN 1.309 s
+  peak memory (both parties in one process): 186 MB
+RESULT d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=32 vole=lpn mode=full dist=uniform edge=fixed comm_mb=23.002 proto_mb=10.571 vole_mb=12.431 compute_s=0.546 sender_s=0.243 receiver_s=0.302 edge_s=0.066 lan_s=0.565 wan_s=1.309 rss_mb=186 reps=5 check=ok

@@ -1,0 +1,17 @@
+Ariadne (malicious): d=2 u=32 delta=30 N=2700 M=1000000 Lam={0,1,2,3,4} (m=5, f=9) beta=7 lam_link=46 w=16 (4 VOLE keys); 32 thread(s), 1 rep(s), VOLE lpn, uniform points, fixed-schedule edge check
+  structure: 32 nodes per instance, 1040 classes, M' = 81000000 table entries; LPN: noise weight 128 per key, expander weight 40, code length 175872, 5632 GGM OTs
+  rep 0: ok (1350 matches)
+    VOLE   V1 (S)  0.011 s  V2 (R)  0.040 s  V3 (S)  0.046 s  V4 (R)  0.039 s  check+V5 (S)  0.000 s  |    9.681 MB (V1 0.072, V2 9.421, V3 0.188, V4+V5 0.0002)
+    keygen (S)  wall   0.001 s  cpu   0.001 s     0.000 MB
+    M1 (S)      wall   0.010 s  cpu   0.056 s     0.185 MB
+    M2 (R)      wall   0.007 s  cpu   0.089 s     0.097 MB
+    M3 (S)      wall   0.090 s  cpu   0.691 s     2.902 MB
+    M4 (R)      wall   0.104 s  cpu   1.947 s     0.033 MB
+    M5 (S)      wall  20.871 s  cpu 183.732 s  1853.943 MB
+    finish (R)  wall   0.757 s  cpu   7.335 s
+    M4 phases: proof checks 0.029 s, Y values 0.040 s, edge check 0.035 s
+  communication: protocol 1857.160 MB + VOLE 9.681 MB = 1866.841 MB
+  compute (median of 1): sender 21.029 s, receiver 0.948 s, total 21.976 s (min 21.976, max 21.976)
+  network model: LAN 23.542 s, WAN 61.407 s
+  peak memory (both parties in one process): 10140 MB
+RESULT d=2 u=32 delta=30 N=2700 M=1000000 lam=0,1,2,3,4 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=32 vole=lpn mode=full dist=uniform edge=fixed comm_mb=1866.841 proto_mb=1857.160 vole_mb=9.681 compute_s=21.976 sender_s=21.029 receiver_s=0.948 edge_s=0.035 lan_s=23.542 wan_s=61.407 rss_mb=10140 reps=1 check=ok

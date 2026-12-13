@@ -80,6 +80,12 @@ struct Params {
   // without it, jobs of up to 64 terms follow the classes, which is slightly faster on spread-out
   // inputs but makes M4's duration depend on how the receiver's points spread over the classes.
   bool edge_fixed = true; int edge_ch = 16;
+  // The sender's table (Section 7, M5). With table_fixed, every sender point fills f_max^d slots and
+  // every slot costs one fixed-base exponentiation and one hash, so M5 runs the same operations for
+  // every input (paper, Appendix "Timing"); without it, the sender computes one exponentiation per
+  // distinct cell and one hash per entry of its covers, so M5's duration depends on how the
+  // sender's points sit relative to the dyadic grid (9 to 49 cells per point at d = 2, delta = 32).
+  bool table_fixed = true;
   int groups_per_coord() const { return (u + w - 1) / w; }
   int n_groups() const { return d * groups_per_coord(); }
   int group_of(int t) const { return (t / u) * groups_per_coord() + (t % u) / w; }

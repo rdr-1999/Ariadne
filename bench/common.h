@@ -49,5 +49,42 @@ inline void clustered_sets(const Params& prm, uint64_t seed, std::vector<Pt>& W,
   };
   gen(prm.M, Q); gen(prm.N, W);
 }
+// the residue mod 2^(max level) at which one coordinate's cover has the fewest (most = false) or
+// the most (most = true) cells; covers repeat with this period, since every cell of a level in Lam
+// is aligned to a multiple of its size
+inline uint64_t cover_residue(const Params& prm, bool most) {
+  const uint64_t P = 1ULL << prm.Lam.back(), base = (prm.umax() >> 1) & ~(P - 1);
+  uint64_t best = 0; size_t bs = most ? 0 : SIZE_MAX;
+  for (uint64_t r = 0; r < P; r++) {
+    size_t s = min_cover(base + r - prm.delta, base + r + prm.delta, prm.Lam).size();
+    if (most ? s > bs : s < bs) { bs = s; best = r; }
+  }
+  return best;
+}
+// every sender coordinate at that residue (dist=aligned: fewest cells per point; dist=misaligned:
+// most), away from the domain's edges; the receiver's points as in gen_sets, half of them planted
+// within delta of a sender point
+inline void grid_sets(const Params& prm, uint64_t seed, bool most, std::vector<Pt>& W, std::vector<Pt>& Q) {
+  Prg rng(seed);
+  const uint64_t U = prm.umax(), P = 1ULL << prm.Lam.back(), r = cover_residue(prm, most);
+  auto rnd = [&]() { return prm.u == 64 ? rng.u64() : rng.u64() & U; };
+  auto snap = [&](uint64_t x) {
+    x = (x & ~(P - 1)) | r;
+    if (x < prm.delta + P) x += 2 * P;  // keep the ball inside the domain, so no cover is clipped
+    if (x > U - prm.delta - P) x -= 2 * P;
+    return x;
+  };
+  std::set<Pt> Qs;
+  while ((long)Qs.size() < prm.M) { Pt q(prm.d); for (auto& x : q) x = snap(rnd()); Qs.insert(q); }
+  Q.assign(Qs.begin(), Qs.end());
+  std::set<Pt> Ws;
+  for (long k = 0; k < std::max<long>(1, prm.N / 2); k++) {
+    const Pt& q = Q[rng.u64() % Q.size()]; Pt w(prm.d);
+    for (int j = 0; j < prm.d; j++) w[j] = q[j] - prm.delta + rng.u64() % (2 * prm.delta + 1);
+    Ws.insert(w);
+  }
+  while ((long)Ws.size() < prm.N) { Pt w(prm.d); for (auto& x : w) x = rnd(); Ws.insert(w); }
+  W.assign(Ws.begin(), Ws.end()); W.resize(prm.N);
+}
 
 }  // namespace ari

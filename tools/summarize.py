@@ -145,6 +145,19 @@ if any(r.get("edge") == "fast" for r in E):
         emit("| %s | %s | %s | %s | %s | %s |" % (r.get("edge", "fast"), r["dist"], f3(r.get("edge_s")), f3(r["receiver_s"]), f3(r["compute_s"]), f3(r["lan_s"])))
     emit("")
 
+# 1b'. the sender's table (Section 7, M5): the fixed-work build (default) against the earlier one
+TB = [r for r in H if r["vole"] == "lpn" and r["mode"] == "full" and r["w"] == 16 and r["lpn_t"] == 128 and r["threads"] == 1 and r["u"] == 32 and r["dist"] == "uniform"] + results("table.txt")
+if any(r.get("table") == "fast" for r in TB):
+    emit("### The sender's table (d = 2, δ = 32, N = M = 2^12, one thread)\n")
+    emit("fixed: f_max^d slots per point, the same work for every input (default); fast: the work follows the covers, "
+         "so M5's duration depends on how the sender's points sit on the dyadic grid. aligned / misaligned: every sender "
+         "coordinate where its cover has the fewest / the most cells.\n")
+    emit("| Table | Sender's points | M5 s | Sender s | Compute s | LAN s |")
+    emit("|---|---|---|---|---|---|")
+    for r in TB:
+        emit("| %s | %s | %s | %s | %s | %s |" % (r.get("table", "fixed"), r["dist"], f3(r.get("m5_s")), f3(r["sender_s"]), f3(r["compute_s"]), f3(r["lan_s"])))
+    emit("")
+
 # 1c. small distances, and the two simpler designs of baselines/oprf (results/baselines.txt)
 S = results("smalldelta.txt")
 BL = results("baselines.txt")

@@ -1,13 +1,13 @@
 Fq multiplication             0.0296 us
-Fq inversion                   8.608 us
-Fq square root                 8.685 us
-theta-map (fixed base Z_p)     0.880 us
-G variable-base (GLV)          57.05 us
-G fixed-base (comb)            10.03 us
-G decode (with sqrt)            8.77 us
+Fq inversion                   8.465 us
+Fq square root                 8.536 us
+theta-map (fixed base Z_p)     0.883 us
+G variable-base (GLV)          58.51 us
+G fixed-base (comb)             9.27 us
+G decode (with sqrt)            8.68 us
 G encode (affine input)         0.02 us
-MSM,  16 terms of 128 bits     13.30 us per term
-MSM,  64 terms of 128 bits     12.79 us per term
-MSM, 256 terms of 128 bits      9.12 us per term
-SHAKE256, 100 B in, 24 out     0.871 us
+MSM,  16 terms of 128 bits     13.00 us per term
+MSM,  64 terms of 128 bits     11.96 us per term
+MSM, 256 terms of 128 bits      8.47 us per term
+SHAKE256, 100 B in, 24 out     0.870 us
 (sink 1)

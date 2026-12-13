@@ -1,50 +1,50 @@
 # network: lan (tc netem on lo)
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=256 M=256 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, 7 flights
-  rep 0: ok (128 matches), measured 0.983 s; computation: sender 0.350 s, receiver 0.625 s; model with this computation: LAN 0.980 s, 10000 Mbit/s and 0.02 ms RTT 0.980 s; 5.940 MB
-  rep 1: ok (128 matches), measured 0.914 s; computation: sender 0.322 s, receiver 0.585 s; model with this computation: LAN 0.912 s, 10000 Mbit/s and 0.02 ms RTT 0.912 s; 5.939 MB
-  rep 2: ok (128 matches), measured 0.926 s; computation: sender 0.335 s, receiver 0.583 s; model with this computation: LAN 0.924 s, 10000 Mbit/s and 0.02 ms RTT 0.924 s; 5.941 MB
-  rep 3: ok (128 matches), measured 0.924 s; computation: sender 0.334 s, receiver 0.583 s; model with this computation: LAN 0.922 s, 10000 Mbit/s and 0.02 ms RTT 0.922 s; 5.939 MB
-  rep 4: ok (128 matches), measured 0.904 s; computation: sender 0.313 s, receiver 0.584 s; model with this computation: LAN 0.902 s, 10000 Mbit/s and 0.02 ms RTT 0.902 s; 5.938 MB
-  measured (median of 5): 0.924 s (min 0.904, max 0.983)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=256 M=256 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=5.938 flights=7 measured_s=0.924 sender_s=0.334 receiver_s=0.584 model_lan_s=0.922 model_s=0.922 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, 7 flights
-  rep 0: ok (2048 matches), measured 6.062 s; computation: sender 1.790 s, receiver 4.243 s; model with this computation: LAN 6.052 s, 10000 Mbit/s and 0.02 ms RTT 6.052 s; 23.002 MB
-  rep 1: ok (2048 matches), measured 6.027 s; computation: sender 1.792 s, receiver 4.211 s; model with this computation: LAN 6.022 s, 10000 Mbit/s and 0.02 ms RTT 6.022 s; 23.002 MB
-  rep 2: ok (2048 matches), measured 6.001 s; computation: sender 1.760 s, receiver 4.219 s; model with this computation: LAN 5.998 s, 10000 Mbit/s and 0.02 ms RTT 5.998 s; 23.003 MB
-  rep 3: ok (2047 matches), measured 6.030 s; computation: sender 1.787 s, receiver 4.222 s; model with this computation: LAN 6.028 s, 10000 Mbit/s and 0.02 ms RTT 6.028 s; 23.002 MB
-  rep 4: ok (2048 matches), measured 6.011 s; computation: sender 1.770 s, receiver 4.218 s; model with this computation: LAN 6.007 s, 10000 Mbit/s and 0.02 ms RTT 6.007 s; 23.001 MB
-  measured (median of 5): 6.027 s (min 6.001, max 6.062)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=23.001 flights=7 measured_s=6.027 sender_s=1.787 receiver_s=4.219 model_lan_s=6.022 model_s=6.022 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE dealer, malicious, uniform points, fixed-schedule edge check, 5 flights
-  rep 0: ok (2048 matches), measured 5.219 s; computation: sender 1.488 s, receiver 3.721 s; model with this computation: LAN 5.218 s, 10000 Mbit/s and 0.02 ms RTT 5.218 s; 10.572 MB
-  rep 1: ok (2048 matches), measured 5.221 s; computation: sender 1.499 s, receiver 3.712 s; model with this computation: LAN 5.220 s, 10000 Mbit/s and 0.02 ms RTT 5.220 s; 10.571 MB
-  rep 2: ok (2048 matches), measured 5.188 s; computation: sender 1.470 s, receiver 3.707 s; model with this computation: LAN 5.187 s, 10000 Mbit/s and 0.02 ms RTT 5.187 s; 10.573 MB
-  rep 3: ok (2047 matches), measured 5.197 s; computation: sender 1.479 s, receiver 3.708 s; model with this computation: LAN 5.196 s, 10000 Mbit/s and 0.02 ms RTT 5.196 s; 10.571 MB
-  rep 4: ok (2048 matches), measured 5.210 s; computation: sender 1.489 s, receiver 3.711 s; model with this computation: LAN 5.209 s, 10000 Mbit/s and 0.02 ms RTT 5.209 s; 10.570 MB
-  measured (median of 5): 5.210 s (min 5.188, max 5.221)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=0 lpn_kb=0 threads=1 vole=dealer mode=full dist=uniform edge=fixed comm_mb=10.570 flights=5 measured_s=5.210 sender_s=1.488 receiver_s=3.711 model_lan_s=5.209 model_s=5.209 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=256 M=256 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, fixed-work table, 7 flights
+  rep 0: ok (128 matches), measured 1.002 s; computation: sender 0.364 s, receiver 0.631 s; model with this computation: LAN 1.000 s, 10000 Mbit/s and 0.02 ms RTT 1.000 s; 5.940 MB
+  rep 1: ok (128 matches), measured 0.931 s; computation: sender 0.335 s, receiver 0.589 s; model with this computation: LAN 0.929 s, 10000 Mbit/s and 0.02 ms RTT 0.929 s; 5.939 MB
+  rep 2: ok (128 matches), measured 0.943 s; computation: sender 0.348 s, receiver 0.589 s; model with this computation: LAN 0.941 s, 10000 Mbit/s and 0.02 ms RTT 0.941 s; 5.941 MB
+  rep 3: ok (128 matches), measured 0.942 s; computation: sender 0.347 s, receiver 0.587 s; model with this computation: LAN 0.939 s, 10000 Mbit/s and 0.02 ms RTT 0.939 s; 5.939 MB
+  rep 4: ok (128 matches), measured 0.921 s; computation: sender 0.327 s, receiver 0.587 s; model with this computation: LAN 0.919 s, 10000 Mbit/s and 0.02 ms RTT 0.919 s; 5.938 MB
+  measured (median of 5): 0.942 s (min 0.921, max 1.002)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=256 M=256 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed table=fixed comm_mb=5.938 flights=7 measured_s=0.942 sender_s=0.347 receiver_s=0.589 model_lan_s=0.939 model_s=0.939 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, fixed-work table, 7 flights
+  rep 0: ok (2048 matches), measured 6.201 s; computation: sender 1.954 s, receiver 4.218 s; model with this computation: LAN 6.191 s, 10000 Mbit/s and 0.02 ms RTT 6.191 s; 23.002 MB
+  rep 1: ok (2048 matches), measured 6.159 s; computation: sender 1.951 s, receiver 4.184 s; model with this computation: LAN 6.154 s, 10000 Mbit/s and 0.02 ms RTT 6.154 s; 23.002 MB
+  rep 2: ok (2048 matches), measured 6.136 s; computation: sender 1.921 s, receiver 4.194 s; model with this computation: LAN 6.134 s, 10000 Mbit/s and 0.02 ms RTT 6.134 s; 23.003 MB
+  rep 3: ok (2047 matches), measured 6.163 s; computation: sender 1.950 s, receiver 4.191 s; model with this computation: LAN 6.161 s, 10000 Mbit/s and 0.02 ms RTT 6.161 s; 23.002 MB
+  rep 4: ok (2048 matches), measured 6.138 s; computation: sender 1.923 s, receiver 4.194 s; model with this computation: LAN 6.136 s, 10000 Mbit/s and 0.02 ms RTT 6.136 s; 23.001 MB
+  measured (median of 5): 6.159 s (min 6.136, max 6.201)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed table=fixed comm_mb=23.001 flights=7 measured_s=6.159 sender_s=1.950 receiver_s=4.194 model_lan_s=6.154 model_s=6.154 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE dealer, malicious, uniform points, fixed-schedule edge check, fixed-work table, 5 flights
+  rep 0: ok (2048 matches), measured 5.404 s; computation: sender 1.640 s, receiver 3.753 s; model with this computation: LAN 5.403 s, 10000 Mbit/s and 0.02 ms RTT 5.403 s; 10.572 MB
+  rep 1: ok (2048 matches), measured 5.407 s; computation: sender 1.650 s, receiver 3.747 s; model with this computation: LAN 5.406 s, 10000 Mbit/s and 0.02 ms RTT 5.406 s; 10.571 MB
+  rep 2: ok (2048 matches), measured 5.379 s; computation: sender 1.623 s, receiver 3.747 s; model with this computation: LAN 5.378 s, 10000 Mbit/s and 0.02 ms RTT 5.378 s; 10.573 MB
+  rep 3: ok (2047 matches), measured 5.382 s; computation: sender 1.630 s, receiver 3.742 s; model with this computation: LAN 5.381 s, 10000 Mbit/s and 0.02 ms RTT 5.381 s; 10.571 MB
+  rep 4: ok (2048 matches), measured 5.392 s; computation: sender 1.637 s, receiver 3.746 s; model with this computation: LAN 5.391 s, 10000 Mbit/s and 0.02 ms RTT 5.391 s; 10.570 MB
+  measured (median of 5): 5.392 s (min 5.379, max 5.407)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=0 lpn_kb=0 threads=1 vole=dealer mode=full dist=uniform edge=fixed table=fixed comm_mb=10.570 flights=5 measured_s=5.392 sender_s=1.637 receiver_s=3.747 model_lan_s=5.391 model_s=5.391 model_bw=10000000000 model_rtt=0.000020 reps=5 check=ok
 # network: wan (tc netem on lo)
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=256 M=256 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, 7 flights
-  rep 0: ok (128 matches), measured 1.683 s; computation: sender 0.329 s, receiver 0.593 s; model with this computation: LAN 0.927 s, 400 Mbit/s and 80.00 ms RTT 1.326 s; 5.940 MB
-  rep 1: ok (128 matches), measured 1.353 s; computation: sender 0.323 s, receiver 0.584 s; model with this computation: LAN 0.912 s, 400 Mbit/s and 80.00 ms RTT 1.311 s; 5.939 MB
-  rep 2: ok (128 matches), measured 1.437 s; computation: sender 0.337 s, receiver 0.583 s; model with this computation: LAN 0.925 s, 400 Mbit/s and 80.00 ms RTT 1.324 s; 5.941 MB
-  rep 3: ok (128 matches), measured 1.435 s; computation: sender 0.335 s, receiver 0.583 s; model with this computation: LAN 0.923 s, 400 Mbit/s and 80.00 ms RTT 1.322 s; 5.939 MB
-  rep 4: ok (128 matches), measured 1.416 s; computation: sender 0.316 s, receiver 0.583 s; model with this computation: LAN 0.904 s, 400 Mbit/s and 80.00 ms RTT 1.304 s; 5.938 MB
-  measured (median of 5): 1.435 s (min 1.353, max 1.683)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=256 M=256 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=5.938 flights=7 measured_s=1.435 sender_s=0.329 receiver_s=0.583 model_lan_s=0.923 model_s=1.322 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, 7 flights
-  rep 0: ok (2048 matches), measured 7.578 s; computation: sender 1.813 s, receiver 4.232 s; model with this computation: LAN 6.064 s, 400 Mbit/s and 80.00 ms RTT 6.807 s; 23.002 MB
-  rep 1: ok (2048 matches), measured 7.284 s; computation: sender 1.792 s, receiver 4.193 s; model with this computation: LAN 6.004 s, 400 Mbit/s and 80.00 ms RTT 6.747 s; 23.002 MB
-  rep 2: ok (2048 matches), measured 7.262 s; computation: sender 1.761 s, receiver 4.203 s; model with this computation: LAN 5.984 s, 400 Mbit/s and 80.00 ms RTT 6.727 s; 23.003 MB
-  rep 3: ok (2047 matches), measured 7.285 s; computation: sender 1.787 s, receiver 4.200 s; model with this computation: LAN 6.007 s, 400 Mbit/s and 80.00 ms RTT 6.750 s; 23.002 MB
-  rep 4: ok (2048 matches), measured 7.271 s; computation: sender 1.769 s, receiver 4.202 s; model with this computation: LAN 5.990 s, 400 Mbit/s and 80.00 ms RTT 6.733 s; 23.001 MB
-  measured (median of 5): 7.284 s (min 7.262, max 7.578)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed comm_mb=23.001 flights=7 measured_s=7.284 sender_s=1.787 receiver_s=4.202 model_lan_s=6.004 model_s=6.747 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok
-Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE dealer, malicious, uniform points, fixed-schedule edge check, 5 flights
-  rep 0: ok (2048 matches), measured 6.122 s; computation: sender 1.491 s, receiver 3.722 s; model with this computation: LAN 5.222 s, 400 Mbit/s and 80.00 ms RTT 5.635 s; 10.572 MB
-  rep 1: ok (2048 matches), measured 5.965 s; computation: sender 1.501 s, receiver 3.714 s; model with this computation: LAN 5.225 s, 400 Mbit/s and 80.00 ms RTT 5.637 s; 10.571 MB
-  rep 2: ok (2048 matches), measured 5.930 s; computation: sender 1.472 s, receiver 3.709 s; model with this computation: LAN 5.190 s, 400 Mbit/s and 80.00 ms RTT 5.602 s; 10.573 MB
-  rep 3: ok (2047 matches), measured 5.942 s; computation: sender 1.481 s, receiver 3.712 s; model with this computation: LAN 5.202 s, 400 Mbit/s and 80.00 ms RTT 5.614 s; 10.571 MB
-  rep 4: ok (2048 matches), measured 5.955 s; computation: sender 1.491 s, receiver 3.714 s; model with this computation: LAN 5.215 s, 400 Mbit/s and 80.00 ms RTT 5.627 s; 10.570 MB
-  measured (median of 5): 5.955 s (min 5.930, max 6.122)
-RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=0 lpn_kb=0 threads=1 vole=dealer mode=full dist=uniform edge=fixed comm_mb=10.570 flights=5 measured_s=5.955 sender_s=1.491 receiver_s=3.714 model_lan_s=5.215 model_s=5.627 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=256 M=256 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, fixed-work table, 7 flights
+  rep 0: ok (128 matches), measured 1.702 s; computation: sender 0.342 s, receiver 0.599 s; model with this computation: LAN 0.945 s, 400 Mbit/s and 80.00 ms RTT 1.345 s; 5.940 MB
+  rep 1: ok (128 matches), measured 1.372 s; computation: sender 0.336 s, receiver 0.589 s; model with this computation: LAN 0.930 s, 400 Mbit/s and 80.00 ms RTT 1.330 s; 5.939 MB
+  rep 2: ok (128 matches), measured 1.455 s; computation: sender 0.349 s, receiver 0.589 s; model with this computation: LAN 0.943 s, 400 Mbit/s and 80.00 ms RTT 1.342 s; 5.941 MB
+  rep 3: ok (128 matches), measured 1.453 s; computation: sender 0.348 s, receiver 0.588 s; model with this computation: LAN 0.941 s, 400 Mbit/s and 80.00 ms RTT 1.341 s; 5.939 MB
+  rep 4: ok (128 matches), measured 1.432 s; computation: sender 0.327 s, receiver 0.588 s; model with this computation: LAN 0.921 s, 400 Mbit/s and 80.00 ms RTT 1.320 s; 5.938 MB
+  measured (median of 5): 1.453 s (min 1.372, max 1.702)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=256 M=256 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed table=fixed comm_mb=5.938 flights=7 measured_s=1.453 sender_s=0.342 receiver_s=0.589 model_lan_s=0.941 model_s=1.341 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE lpn, malicious, uniform points, fixed-schedule edge check, fixed-work table, 7 flights
+  rep 0: ok (2048 matches), measured 7.728 s; computation: sender 1.971 s, receiver 4.223 s; model with this computation: LAN 6.214 s, 400 Mbit/s and 80.00 ms RTT 6.957 s; 23.002 MB
+  rep 1: ok (2048 matches), measured 7.433 s; computation: sender 1.947 s, receiver 4.186 s; model with this computation: LAN 6.152 s, 400 Mbit/s and 80.00 ms RTT 6.895 s; 23.002 MB
+  rep 2: ok (2048 matches), measured 7.410 s; computation: sender 1.919 s, receiver 4.194 s; model with this computation: LAN 6.132 s, 400 Mbit/s and 80.00 ms RTT 6.875 s; 23.003 MB
+  rep 3: ok (2047 matches), measured 7.437 s; computation: sender 1.944 s, receiver 4.195 s; model with this computation: LAN 6.159 s, 400 Mbit/s and 80.00 ms RTT 6.902 s; 23.002 MB
+  rep 4: ok (2048 matches), measured 7.409 s; computation: sender 1.918 s, receiver 4.193 s; model with this computation: LAN 6.131 s, 400 Mbit/s and 80.00 ms RTT 6.874 s; 23.001 MB
+  measured (median of 5): 7.433 s (min 7.409, max 7.728)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=128 lpn_kb=40 threads=1 vole=lpn mode=full dist=uniform edge=fixed table=fixed comm_mb=23.001 flights=7 measured_s=7.433 sender_s=1.944 receiver_s=4.194 model_lan_s=6.152 model_s=6.895 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok
+Ariadne over TCP (two processes, 127.0.0.1): d=2 u=32 delta=32 N=4096 M=4096 Lam={0,1,2,3,4,5} w=16 (4 VOLE keys); 1 thread(s) per party, 5 rep(s), VOLE dealer, malicious, uniform points, fixed-schedule edge check, fixed-work table, 5 flights
+  rep 0: ok (2048 matches), measured 6.306 s; computation: sender 1.659 s, receiver 3.738 s; model with this computation: LAN 5.406 s, 400 Mbit/s and 80.00 ms RTT 5.819 s; 10.572 MB
+  rep 1: ok (2048 matches), measured 6.148 s; computation: sender 1.668 s, receiver 3.731 s; model with this computation: LAN 5.408 s, 400 Mbit/s and 80.00 ms RTT 5.821 s; 10.571 MB
+  rep 2: ok (2048 matches), measured 6.121 s; computation: sender 1.640 s, receiver 3.731 s; model with this computation: LAN 5.380 s, 400 Mbit/s and 80.00 ms RTT 5.793 s; 10.573 MB
+  rep 3: ok (2047 matches), measured 6.124 s; computation: sender 1.647 s, receiver 3.728 s; model with this computation: LAN 5.384 s, 400 Mbit/s and 80.00 ms RTT 5.797 s; 10.571 MB
+  rep 4: ok (2048 matches), measured 6.137 s; computation: sender 1.656 s, receiver 3.731 s; model with this computation: LAN 5.396 s, 400 Mbit/s and 80.00 ms RTT 5.809 s; 10.570 MB
+  measured (median of 5): 6.137 s (min 6.121, max 6.306)
+RESULT net=tcp role=both d=2 u=32 delta=32 N=4096 M=4096 lam=0,1,2,3,4,5 w=16 keys=4 lpn_t=0 lpn_kb=0 threads=1 vole=dealer mode=full dist=uniform edge=fixed table=fixed comm_mb=10.570 flights=5 measured_s=6.137 sender_s=1.656 receiver_s=3.731 model_lan_s=5.396 model_s=5.809 model_bw=400000000 model_rtt=0.080000 reps=5 check=ok

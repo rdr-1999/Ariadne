@@ -466,16 +466,31 @@ struct Sender {
     }
     return e;
   }
-  // the PRF exponent of one coordinate's prefix: prod_{t0 < u - level} d_{t0, bit}
+  // the PRF exponent of one coordinate's prefix: prod_{t0 < u - level} d_{t0, bit}, with u
+  // multiplications whatever the level (the factors past the prefix are one), so that the work of
+  // the table does not depend on the levels of the sender's cells
   Fp coord_exp(int j, int level, uint64_t prefix) const {
+    Fp e, one; set_one(e); set_one(one);
+    const int plen = prm.u - level;
+    for (int t0 = 0; t0 < prm.u; t0++) {
+      const uint64_t in = (uint64_t)0 - (uint64_t)(t0 < plen);
+      Fp f = dd[(prefix >> ((plen - 1 - t0) & 63)) & 1][prm.pos(t0, j)];
+      for (int i = 0; i < 4; i++) f.l[i] = (f.l[i] & in) | (one.l[i] & ~in);
+      mul(e, e, f);
+    }
+    return e;
+  }
+  // the same exponent with u - level multiplications (the earlier table build)
+  Fp coord_exp_var(int j, int level, uint64_t prefix) const {
     Fp e; set_one(e);
     int plen = prm.u - level;
     for (int t0 = 0; t0 < plen; t0++) mul(e, e, dd[(prefix >> (plen - 1 - t0)) & 1][prm.pos(t0, j)]);
     return e;
   }
-  // S10: one entry per (point, cell of its cover), padded to M' and sorted. Occurrence indices
-  // follow the order of the points' encodings within each cell (spec v1.1).
-  Bytes table() {
+  // The earlier table build (Params::table_fixed off): the same table, with one exponentiation per
+  // distinct cell and one hash per entry, so that its duration depends on the sender's points.
+  // Its cover exponents use coord_exp_var, the version whose work follows the levels.
+  Bytes table_fast() {
     const int d = prm.d; const size_t EL = Params::TAU + prm.pay, PL = prm.enc_P_len();
     const size_t RL = PL + (size_t)prm.pay;  // record: enc_P || enc_q
     std::vector<size_t> off(Q.size() + 1, 0);
@@ -488,7 +503,7 @@ struct Sender {
       for (size_t qi = b; qi < e; qi++) {
         auto cv = prm.covers(Q[qi].data());
         std::vector<std::vector<Fp>> ce(d);
-        for (int j = 0; j < d; j++) for (auto& c : cv[j]) ce[j].push_back(coord_exp(j, c.level, c.prefix));
+        for (int j = 0; j < d; j++) for (auto& c : cv[j]) ce[j].push_back(coord_exp_var(j, c.level, c.prefix));
         prm.enc_q(qe.data(), Q[qi].data());
         std::vector<size_t> ix(d, 0);
         for (size_t r = off[qi];; r++) {
@@ -585,6 +600,162 @@ struct Sender {
       }
     });
     rng.bytes(&L[total * EL], (ntab - total) * EL);
+    std::vector<uint32_t> o2(ntab);
+    for (size_t i = 0; i < ntab; i++) o2[i] = (uint32_t)i;
+    parallel_sort(o2, [&](uint32_t a, uint32_t b) { return memcmp(&L[(size_t)a * EL], &L[(size_t)b * EL], EL) < 0; }, threads);
+    Bytes S(ntab * EL);
+    parallel_for(ntab, threads, [&](size_t b, size_t e) { for (size_t i = b; i < e; i++) memcpy(&S[i * EL], &L[(size_t)o2[i] * EL], EL); }, 4096);
+    return S;
+  }
+
+  // S10: one entry per (point, cell of its cover), padded to M' and sorted. Occurrence indices
+  // follow the order of the points' encodings within each cell (spec v1.1). The work does not
+  // depend on the sender's points: each point fills f_max^d slots, its cover padded with dummy
+  // cells in every dimension, and every slot costs the same field multiplications, one fixed-base
+  // exponentiation and one hash, also when its cell repeats another's. Dummy cells have random
+  // prefixes and dummy records random keys, and the slots are shuffled before they are sorted, so
+  // that dummy slots also access memory like real ones. Slots with a dummy cell become the random
+  // padding; their records sort after every real one (enc_P starts with a level below 64), so the
+  // real entries and their occurrence indices are unchanged.
+  Bytes table() {
+    if (!prm.table_fixed) return table_fast();
+    const int d = prm.d, fm = prm.f_max; const size_t EL = Params::TAU + prm.pay, PL = prm.enc_P_len();
+    const size_t RL = PL + (size_t)prm.pay;  // record: enc_P || enc_q
+    size_t F = 1; for (int j = 0; j < d; j++) F *= (size_t)fm;
+    const size_t NQ = std::max(Q.size(), (size_t)prm.M), NS = NQ * F;  // slots: M' for at most M points
+    std::vector<uint8_t> rec(NS * RL), isreal(NS); std::vector<Fp> rexp(NS);
+    const uint64_t sd0 = rng.u64(), sd1 = rng.u64();  // for the dummy cells and keys
+    auto mix = [](uint64_t x) {                         // splitmix64
+      x += 0x9e3779b97f4a7c15ULL; x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL; x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL; return x ^ (x >> 31);
+    };
+    parallel_for(NQ, threads, [&](size_t b, size_t e) {
+      std::vector<uint8_t> qe(prm.pay), rl((size_t)d * fm);
+      std::vector<Fp> ce((size_t)d * fm); std::vector<int> lvv((size_t)d * fm); std::vector<uint64_t> pfv((size_t)d * fm);
+      for (size_t qi = b; qi < e; qi++) {
+        // a sender with fewer than M points (tests only) fills the slots of the missing ones with dummies
+        auto cv = qi < Q.size() ? prm.covers(Q[qi].data()) : std::vector<std::vector<Cell>>(d);
+        for (int j = 0; j < d; j++) {
+          if ((int)cv[j].size() > fm) throw std::logic_error("cover larger than f_max");
+          for (int t = 0; t < fm; t++) {  // the cells of the cover, then dummy cells
+            const bool r = t < (int)cv[j].size();
+            const size_t at = (size_t)j * fm + t;
+            lvv[at] = r ? cv[j][t].level : 0; rl[at] = r;
+            pfv[at] = r ? cv[j][t].prefix : mix(sd0 ^ ((qi * d + j) * fm + t)) & prm.umax();
+            ce[at] = coord_exp(j, lvv[at], pfv[at]);
+          }
+        }
+        if (qi < Q.size()) prm.enc_q(qe.data(), Q[qi].data()); else std::fill(qe.begin(), qe.end(), 0);
+        for (size_t r = 0; r < F; r++) {
+          const size_t slot = qi * F + r; size_t v = r;
+          int lv[8]; uint64_t pf[8]; Fp ex_ = z; uint8_t real = 1;
+          for (int j = d - 1; j >= 0; j--) {
+            const size_t at = (size_t)j * fm + v % fm; v /= fm;
+            lv[j] = lvv[at]; pf[j] = pfv[at]; real &= rl[at]; mul(ex_, ex_, ce[at]);
+          }
+          uint8_t* rp = &rec[slot * RL];
+          if (real) { prm.enc_P(rp, lv, pf); memcpy(rp + PL, qe.data(), prm.pay); }
+          else {  // 0xFF, then random bytes within the cell's encoding
+            memset(rp, 0, RL); rp[0] = 0xFF;
+            const uint64_t k = mix(sd1 ^ slot); const size_t nb = std::min<size_t>(8, PL - 1);
+            for (size_t i = 1; i <= nb; i++) rp[i] = (uint8_t)(k >> (8 * (i - 1)));
+          }
+          rexp[slot] = ex_; isreal[slot] = real;
+        }
+      }
+    }, 64);
+    // cheating senders (tests only): extra points chained after a cell's honest ones, or at a given index
+    struct Extra { std::vector<uint8_t> key, qenc; Fp e; uint32_t o; bool chained; };
+    std::vector<Extra> extras;
+    for (int pass = 0; pass < 2; pass++)
+      for (auto& x : pass ? tam.orphan_entries : tam.extra_entries) {
+        Extra ex; ex.key.resize(PL); prm.enc_P(ex.key.data(), x.levels.data(), x.prefs.data());
+        ex.qenc.resize(prm.pay); prm.enc_q(ex.qenc.data(), x.q.data());
+        ex.e = cell_exp(x.levels.data(), x.prefs.data()); ex.o = x.o; ex.chained = pass == 0;
+        extras.push_back(ex);
+      }
+    std::vector<uint32_t> ord(NS);
+    for (size_t i = 0; i < NS; i++) ord[i] = (uint32_t)i;
+    for (size_t i = NS; i > 1; i--) std::swap(ord[i - 1], ord[rng.u64() % i]);  // a random order to sort from
+    parallel_sort(ord, [&](uint32_t a, uint32_t b) { return memcmp(&rec[(size_t)a * RL], &rec[(size_t)b * RL], RL) < 0; }, threads);
+    // occurrence indices: runs of equal cells (no run mixes real and dummy records)
+    std::vector<uint32_t> occ(NS); size_t nreal = 0;
+    for (size_t k = 0, rs = 0; k < NS; k++) {
+      if (k == 0 || memcmp(&rec[(size_t)ord[k] * RL], &rec[(size_t)ord[k - 1] * RL], PL) != 0) rs = k;
+      occ[k] = (uint32_t)(k - rs + 1); nreal += isreal[ord[k]];
+    }
+    const size_t nx = extras.size(), NT = NS + nx;
+    // PRF values: one fixed-base exponentiation per slot (and per extra entry)
+    std::vector<Sc> sc(NT);
+    for (size_t k = 0; k < NS; k++) sc[k] = sc_of(rexp[ord[k]]);
+    for (size_t x = 0; x < nx; x++) sc[NS + x] = sc_of(extras[x].e);
+    std::vector<Fp>().swap(rexp);
+    std::vector<uint8_t> Fenc(NT * PT);
+    parallel_for((NT + 63) / 64, threads, [&](size_t b, size_t e) {
+      std::vector<Jac> J(64); std::vector<Aff> A(64);
+      for (size_t blk = b; blk < e; blk++) {
+        size_t c0 = blk * 64, m = std::min<size_t>(64, NT - c0);
+        batch_fixed_g(J.data(), &sc[c0], m); batch_to_aff(A.data(), J.data(), m);
+        for (size_t i = 0; i < m; i++) encode(&Fenc[(c0 + i) * PT], A[i]);
+      }
+    });
+    std::vector<Sc>().swap(sc);
+    // occurrence indices of the extras
+    std::vector<uint32_t> xo(nx);
+    { std::map<std::string, uint32_t> chained_next;
+      for (size_t x = 0; x < nx; x++) {
+        if (!extras[x].chained) { xo[x] = extras[x].o; continue; }
+        std::string k((const char*)extras[x].key.data(), PL);
+        auto it = chained_next.find(k);
+        if (it == chained_next.end()) {  // honest occurrences of this cell
+          uint32_t n0 = 0;
+          for (size_t i = 0; i < NS; i++) if (isreal[ord[i]] && memcmp(&rec[(size_t)ord[i] * RL], extras[x].key.data(), PL) == 0) n0++;
+          it = chained_next.emplace(k, n0).first;
+        }
+        xo[x] = ++it->second;
+      } }
+    const size_t total = nreal + nx;
+    if ((long)nreal > prm.M_prime) throw std::logic_error("table overflow");
+    const size_t ntab = std::max<size_t>((size_t)prm.M_prime, total);
+    // entries: (tag, pad) = H("tab", sid || enc_P || enc(F) || o), 8 hashes per vector, for every
+    // slot; the slots of dummy cells are then overwritten with random padding drawn for every slot
+    Bytes Lf(std::max(ntab, NT) * EL);
+    Bytes pre = {'M', 'F', 'P', 'S', 'I', '/', 'v', '1', 3, 't', 'a', 'b'}; pre.insert(pre.end(), sid.begin(), sid.end());
+    const size_t IL = pre.size() + PL + PT + 4;
+    auto input = [&](uint8_t* buf, const uint8_t* keyp, const uint8_t* fenc, uint32_t o) {
+      memcpy(buf, pre.data(), pre.size()); memcpy(buf + pre.size(), keyp, PL); memcpy(buf + pre.size() + PL, fenc, PT);
+      uint8_t* ob = buf + pre.size() + PL + PT; ob[0] = (uint8_t)(o >> 24); ob[1] = (uint8_t)(o >> 16); ob[2] = (uint8_t)(o >> 8); ob[3] = (uint8_t)o;
+    };
+    parallel_for((NT + 7) / 8, threads, [&](size_t b, size_t e) {
+      uint8_t ibuf[8][160], obuf[8][136]; const uint8_t* in[8]; uint8_t* out[8]; size_t len[8];
+      for (int l = 0; l < 8; l++) { in[l] = ibuf[l]; out[l] = obuf[l]; len[l] = IL; }
+      for (size_t g = b; g < e; g++) {
+        const uint8_t* qenc[8];
+        for (int l = 0; l < 8; l++) {
+          size_t k = std::min(g * 8 + l, NT - 1);
+          if (k < NS) { input(ibuf[l], &rec[(size_t)ord[k] * RL], &Fenc[k * PT], occ[k]); qenc[l] = &rec[(size_t)ord[k] * RL + PL]; }
+          else { size_t x = k - NS; input(ibuf[l], extras[x].key.data(), &Fenc[k * PT], xo[x]); qenc[l] = extras[x].qenc.data(); }
+        }
+#ifdef ARI_KECCAK8
+        shake256_x8(out, EL, in, len);
+#else
+        for (int l = 0; l < 8; l++) { Shake256 s; s.put(in[l], IL); s.get(out[l], EL); }
+#endif
+        for (int l = 0; l < 8 && g * 8 + l < NT; l++) {
+          uint8_t* ent = &Lf[(g * 8 + l) * EL];
+          memcpy(ent, obuf[l], Params::TAU);
+          for (int i = 0; i < prm.pay; i++) ent[Params::TAU + i] = qenc[l][i] ^ obuf[l][Params::TAU + i];
+        }
+      }
+    });
+    std::vector<uint8_t>().swap(Fenc); std::vector<uint8_t>().swap(rec);
+    Bytes pad(std::max(ntab, NS) * EL); rng.bytes(pad.data(), pad.size());
+    Bytes L(ntab * EL);
+    for (size_t k = 0; k < ntab; k++) {  // real entries sort first: slots [0, nreal)
+      const bool r = k < NS && isreal[ord[k]];
+      memcpy(&L[k * EL], r ? &Lf[k * EL] : &pad[k * EL], EL);
+    }
+    for (size_t x = 0; x < nx; x++) memcpy(&L[(nreal + x) * EL], &Lf[(NS + x) * EL], EL);  // tests only: in place of padding
+    Bytes().swap(Lf); Bytes().swap(pad);
     std::vector<uint32_t> o2(ntab);
     for (size_t i = 0; i < ntab; i++) o2[i] = (uint32_t)i;
     parallel_sort(o2, [&](uint32_t a, uint32_t b) { return memcmp(&L[(size_t)a * EL], &L[(size_t)b * EL], EL) < 0; }, threads);

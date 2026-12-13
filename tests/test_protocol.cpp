@@ -84,6 +84,19 @@ int main(int argc, char** argv) {
     printf("[honest] %s: %d/%d sessions == brute force (%zu matches); nodes %d, classes %zu, M' %ld, sizes %zu/%zu/%zu/%zu/%zu\n", c.name, ok, c.reps, matches,
            prm.n_nodes(), prm.classes.size(), prm.M_prime, last.size[1], last.size[2], last.size[3], last.size[4], last.size[5]);
   }
+  // the earlier table build (Params::table_fixed off, bench option table=fast) gives the same outputs
+  {
+    int ok = 0;
+    for (auto c : std::vector<std::pair<int, uint64_t>>{{2, 3}, {3, 2}}) {
+      Params prm(c.first, c.first == 2 ? 10 : 6, c.second, 6, 6, {}, 2, 4); prm.table_fixed = false;
+      for (int r = 0; r < 3; r++) {
+        std::vector<Pt> W, Q; gen_sets(prm, 900 + r, W, Q);
+        SessionResult res = run_session(prm, W, Q, 950 + r, threads);
+        bool good = !res.aborted && res.out == brute_force(prm, W, Q); CHECK(good); ok += good;
+      }
+    }
+    printf("[table] earlier table build (table=fast): %d/6 sessions == brute force\n", ok);
+  }
   // attacks (corrupt sender / receiver)
   Params prm(2, 10, 3, 6, 6, {}, 3, 8);
   std::vector<Pt> W, Q; gen_sets(prm, 7, W, Q);

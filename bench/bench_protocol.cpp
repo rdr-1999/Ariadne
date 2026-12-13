@@ -8,9 +8,13 @@
 //   lpn_t=128       noise weight per key group of the LPN-based VOLE
 //   lpn_kb=40       expander weight (terms per output, even) of its expand-accumulate code
 //   mode=full|semi  Ariadne, or its semi-honest variant (no proofs, no edge check)
-//   dist=uniform|clustered  uniform points with planted matches, or every point in a few tight clusters
+//   dist=uniform|clustered|aligned|misaligned  uniform points with planted matches; every point in a
+//                   few tight clusters; or every sender coordinate where its cover has the fewest
+//                   (aligned) or the most (misaligned) cells, with the receiver's points as for uniform
 //   edge=fixed|fast the receiver's edge check: a schedule that does not depend on the inputs
 //                   (default), or the earlier one that follows the classes (Params::edge_fixed)
+//   table=fixed|fast the sender's table: f_max^d slots per point, each with one exponentiation and
+//                   one hash (default), or the earlier build that follows the covers (Params::table_fixed)
 // Times are per step; "compute" sums the steps of both parties, since each waits for the other.
 // The network model adds RTT/2 per message flight and bytes/bandwidth: LAN 10 Gbps, 0.02 ms RTT;
 // WAN 400 Mbps, 80 ms RTT (the settings of Zhang et al., CCS 2026).
@@ -26,11 +30,11 @@ using namespace ari;
 
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);  // line-buffered: an interrupted run keeps its finished lines
-  if (argc < 6) { fprintf(stderr, "usage: bench_protocol d u delta N M [threads] [reps] [lam=..] [vole=lpn|dealer] [w=16] [lpn_t=128] [lpn_kb=40] [mode=full|semi] [dist=uniform|clustered] [edge=fixed|fast]\n"); return 2; }
+  if (argc < 6) { fprintf(stderr, "usage: bench_protocol d u delta N M [threads] [reps] [lam=..] [vole=lpn|dealer] [w=16] [lpn_t=128] [lpn_kb=40] [mode=full|semi] [dist=uniform|clustered|aligned|misaligned] [edge=fixed|fast] [table=fixed|fast]\n"); return 2; }
   int d = atoi(argv[1]), u = atoi(argv[2]); uint64_t delta = strtoull(argv[3], 0, 10);
   long N = parse_count(argv[4]), M = parse_count(argv[5]);
   int threads = argc > 6 ? atoi(argv[6]) : 1, reps = argc > 7 ? atoi(argv[7]) : 1;
-  std::vector<int> Lam; std::string vole = "lpn", mode = "full", dist = "uniform", edge = "fixed"; int wk = 16, edge_ch = 16; LpnCfg cfg;
+  std::vector<int> Lam; std::string vole = "lpn", mode = "full", dist = "uniform", edge = "fixed", table = "fixed"; int wk = 16, edge_ch = 16; LpnCfg cfg;
   for (int i = 8; i < argc; i++) {
     std::string a = argv[i];
     if (a.rfind("lam=", 0) == 0) { size_t p = 4; while (p < a.size()) { size_t q = a.find(',', p); Lam.push_back(atoi(a.substr(p, q - p).c_str())); if (q == std::string::npos) break; p = q + 1; } }
@@ -39,6 +43,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("dist=", 0) == 0) dist = a.substr(5);
     else if (a.rfind("edge=", 0) == 0) edge = a.substr(5);
     else if (a.rfind("edge_ch=", 0) == 0) edge_ch = atoi(a.c_str() + 8);
+    else if (a.rfind("table=", 0) == 0) table = a.substr(6);
     else if (a.rfind("w=", 0) == 0) wk = atoi(a.c_str() + 2);
     else if (a.rfind("lpn_t=", 0) == 0) cfg.t = atoi(a.c_str() + 6);
     else if (a.rfind("lpn_kb=", 0) == 0) cfg.kb = atoi(a.c_str() + 7);
@@ -50,20 +55,22 @@ int main(int argc, char** argv) {
   }
   if (wk > u) wk = u;
   Params prm(d, u, delta, N, M, Lam, 0, -1, mode == "full", wk);
-  prm.edge_fixed = edge != "fast"; prm.edge_ch = edge_ch;
+  prm.edge_fixed = edge != "fast"; prm.edge_ch = edge_ch; prm.table_fixed = table != "fast";
   std::string lams; for (int l : prm.Lam) lams += (lams.empty() ? "" : ",") + std::to_string(l);
-  printf("Ariadne %s: d=%d u=%d delta=%llu N=%ld M=%ld Lam={%s} (m=%d, f=%d) beta=%d lam_link=%d w=%d (%d VOLE keys); %d thread(s), %d rep(s), VOLE %s, %s points, %s edge check\n",
-         mode == "full" ? "(malicious)" : "(semi-honest variant)", d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.m, prm.f_max, prm.beta, prm.lam_link, prm.w, prm.n_groups(), threads, reps, vole.c_str(), dist.c_str(), prm.edge_fixed ? "fixed-schedule" : "class-ordered");
+  printf("Ariadne %s: d=%d u=%d delta=%llu N=%ld M=%ld Lam={%s} (m=%d, f=%d) beta=%d lam_link=%d w=%d (%d VOLE keys); %d thread(s), %d rep(s), VOLE %s, %s points, %s edge check, %s table\n",
+         mode == "full" ? "(malicious)" : "(semi-honest variant)", d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.m, prm.f_max, prm.beta, prm.lam_link, prm.w, prm.n_groups(), threads, reps, vole.c_str(), dist.c_str(), prm.edge_fixed ? "fixed-schedule" : "class-ordered", prm.table_fixed ? "fixed-work" : "cover-ordered");
   printf("  structure: %d nodes per instance, %zu classes, M' = %ld table entries", prm.n_nodes(), prm.classes.size(), prm.M_prime);
   if (vole == "lpn") { auto G = lpn_shape(prm, cfg); printf("; LPN: noise weight %d per key, expander weight %d, code length %ld, %ld GGM OTs", cfg.t, cfg.kb, G[0].Nc, vole_cots(prm, cfg)); }
   printf("\n");
   const char* step_name[6] = {"keygen (S)", "M1 (S)", "M2 (R)", "M3 (S)", "M4 (R)", "M5 (S)"};
-  std::vector<double> tot_compute, tot_lan, tot_wan, s_comp, r_comp, r_edge;
+  std::vector<double> tot_compute, tot_lan, tot_wan, s_comp, r_comp, r_edge, s_m5;
   double comm_proto = 0, comm_vole = 0;
   bool all_ok = true;
   for (int rep = 0; rep < reps; rep++) {
     std::vector<Pt> W, Q;
-    if (dist == "clustered") clustered_sets(prm, 1000 + rep, W, Q); else gen_sets(prm, 1000 + rep, W, Q);
+    if (dist == "clustered") clustered_sets(prm, 1000 + rep, W, Q);
+    else if (dist == "aligned" || dist == "misaligned") grid_sets(prm, 1000 + rep, dist == "misaligned", W, Q);
+    else gen_sets(prm, 1000 + rep, W, Q);
     // F_bVOLE
     VoleS vs; VoleR vr; double vt[7] = {0, 0, 0, 0, 0, 0, 0}, vc[7] = {0, 0, 0, 0, 0, 0, 0}; size_t vb[5] = {0, 0, 0, 0, 0};
     Prg rS(77 + rep), rR(99 + rep);
@@ -96,7 +103,7 @@ int main(int argc, char** argv) {
     // flights: V1 | V2 | V3+M1 | V4+M2 | V5+M3 | M4 | M5 (semi-honest: no M4, M5; dealer: no V1, V2)
     int flights = (prm.full ? 5 : 3) + (vole == "lpn" ? 2 : 0);
     auto net = [&](double bw, double rtt) { return comp_s + comp_r + flights * rtt / 2 + (proto_b + vole_b) * 8 / bw; };
-    tot_compute.push_back(comp_s + comp_r); s_comp.push_back(comp_s); r_comp.push_back(comp_r); r_edge.push_back(res.r_edge);
+    tot_compute.push_back(comp_s + comp_r); s_comp.push_back(comp_s); r_comp.push_back(comp_r); r_edge.push_back(res.r_edge); s_m5.push_back(res.wall[5]);
     tot_lan.push_back(net(10e9, 0.02e-3)); tot_wan.push_back(net(400e6, 80e-3));
     comm_proto = proto_b; comm_vole = vole_b;
     printf("  rep %d: %s (%zu matches)%s\n", rep, ok ? "ok" : "MISMATCH", res.out.size(), res.aborted ? (" abort: " + res.abort_msg).c_str() : "");
@@ -116,9 +123,9 @@ int main(int argc, char** argv) {
   printf("  compute (median of %d): sender %.3f s, receiver %.3f s, total %.3f s (min %.3f, max %.3f)\n", reps, s_comp[md], r_comp[md], tot_compute[md], tot_compute.front(), tot_compute.back());
   printf("  network model: LAN %.3f s, WAN %.3f s\n", tot_lan[md], tot_wan[md]);
   printf("  peak memory (both parties in one process): %.0f MB\n", rss_mb);
-  std::sort(r_edge.begin(), r_edge.end());
-  printf("RESULT d=%d u=%d delta=%llu N=%ld M=%ld lam=%s w=%d keys=%d lpn_t=%d lpn_kb=%d threads=%d vole=%s mode=%s dist=%s edge=%s comm_mb=%.3f proto_mb=%.3f vole_mb=%.3f compute_s=%.3f sender_s=%.3f receiver_s=%.3f edge_s=%.3f lan_s=%.3f wan_s=%.3f rss_mb=%.0f reps=%d check=%s\n",
-         d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.w, prm.n_groups(), vole == "lpn" ? cfg.t : 0, vole == "lpn" ? cfg.kb : 0, threads, vole.c_str(), mode.c_str(), dist.c_str(), prm.full ? (prm.edge_fixed ? "fixed" : "fast") : "none", (comm_proto + comm_vole) / 1048576, comm_proto / 1048576, comm_vole / 1048576,
-         tot_compute[md], s_comp[md], r_comp[md], r_edge[md], tot_lan[md], tot_wan[md], rss_mb, reps, all_ok ? "ok" : "MISMATCH");
+  std::sort(r_edge.begin(), r_edge.end()); std::sort(s_m5.begin(), s_m5.end());
+  printf("RESULT d=%d u=%d delta=%llu N=%ld M=%ld lam=%s w=%d keys=%d lpn_t=%d lpn_kb=%d threads=%d vole=%s mode=%s dist=%s edge=%s table=%s comm_mb=%.3f proto_mb=%.3f vole_mb=%.3f compute_s=%.3f sender_s=%.3f receiver_s=%.3f edge_s=%.3f m5_s=%.3f lan_s=%.3f wan_s=%.3f rss_mb=%.0f reps=%d check=%s\n",
+         d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.w, prm.n_groups(), vole == "lpn" ? cfg.t : 0, vole == "lpn" ? cfg.kb : 0, threads, vole.c_str(), mode.c_str(), dist.c_str(), prm.full ? (prm.edge_fixed ? "fixed" : "fast") : "none", prm.table_fixed ? "fixed" : "fast", (comm_proto + comm_vole) / 1048576, comm_proto / 1048576, comm_vole / 1048576,
+         tot_compute[md], s_comp[md], r_comp[md], r_edge[md], s_m5[md], tot_lan[md], tot_wan[md], rss_mb, reps, all_ok ? "ok" : "MISMATCH");
   return all_ok ? 0 : 1;
 }

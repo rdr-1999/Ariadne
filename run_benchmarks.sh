@@ -30,7 +30,7 @@ run() {
     $B "$@" >> "$f" || echo "bench_protocol $* exited with an error" | tee -a "$f"
   fi
 }
-rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt
+rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt
 
 # headline: d = 2, u = 32, delta = 32, N = M = 2^12 (the setting of the paper's Table 2). Defaults:
 # the LPN-based VOLE with noise weight 128, key groups of w = 16 bits (4 VOLE keys)
@@ -48,6 +48,15 @@ run 2 $OUT/headline_u64.txt 2 64 32 2^12 2^12 1 $P
 # the earlier schedule, which follows the classes (its duration depends on how the points spread)
 run 2 $OUT/edge.txt 2 32 32 2^12 2^12 1 $P edge=fast
 run 2 $OUT/edge.txt 2 32 32 2^12 2^12 1 $P edge=fast dist=clustered
+
+# the sender's table: the default build does the same work for every input; table=fast is the
+# earlier build, which follows the covers (9 to 49 cells per point here). dist=aligned and
+# dist=misaligned put every sender coordinate where its cover has the fewest or the most cells
+run 2 $OUT/table.txt 2 32 32 2^12 2^12 1 $P dist=aligned
+run 2 $OUT/table.txt 2 32 32 2^12 2^12 1 $P dist=misaligned
+run 2 $OUT/table.txt 2 32 32 2^12 2^12 1 $P table=fast
+run 2 $OUT/table.txt 2 32 32 2^12 2^12 1 $P table=fast dist=aligned
+run 2 $OUT/table.txt 2 32 32 2^12 2^12 1 $P table=fast dist=misaligned
 
 # small distances, against sender-side ball expansion (baselines/oprf): the default level sets, and
 # the single level 0, which is ball expansion with Ariadne's OPRF

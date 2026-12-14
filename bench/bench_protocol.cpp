@@ -11,6 +11,8 @@
 //   dist=uniform|clustered|aligned|misaligned  uniform points with planted matches; every point in a
 //                   few tight clusters; or every sender coordinate where its cover has the fewest
 //                   (aligned) or the most (misaligned) cells, with the receiver's points as for uniform
+//   seed=S        the inputs of session r come from seed S + r (default 1000), so that separate runs can
+//                 use different inputs (tools/edge_alternate.sh)
 //   edge=fixed|fast the receiver's edge check: a schedule that does not depend on the inputs
 //                   (default), or the earlier one that follows the classes (Params::edge_fixed)
 //   table=fixed|fast the sender's table: f_max^d slots per point, each with one exponentiation and
@@ -34,6 +36,7 @@ int main(int argc, char** argv) {
   int d = atoi(argv[1]), u = atoi(argv[2]); uint64_t delta = strtoull(argv[3], 0, 10);
   long N = parse_count(argv[4]), M = parse_count(argv[5]);
   int threads = argc > 6 ? atoi(argv[6]) : 1, reps = argc > 7 ? atoi(argv[7]) : 1;
+  uint64_t seed0 = 1000;
   std::vector<int> Lam; std::string vole = "lpn", mode = "full", dist = "uniform", edge = "fixed", table = "fixed"; int wk = 16, edge_ch = 16; LpnCfg cfg;
   for (int i = 8; i < argc; i++) {
     std::string a = argv[i];
@@ -44,6 +47,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("edge=", 0) == 0) edge = a.substr(5);
     else if (a.rfind("edge_ch=", 0) == 0) edge_ch = atoi(a.c_str() + 8);
     else if (a.rfind("table=", 0) == 0) table = a.substr(6);
+    else if (a.rfind("seed=", 0) == 0) seed0 = strtoull(a.c_str() + 5, 0, 10);
     else if (a.rfind("w=", 0) == 0) wk = atoi(a.c_str() + 2);
     else if (a.rfind("lpn_t=", 0) == 0) cfg.t = atoi(a.c_str() + 6);
     else if (a.rfind("lpn_kb=", 0) == 0) cfg.kb = atoi(a.c_str() + 7);
@@ -68,17 +72,17 @@ int main(int argc, char** argv) {
   bool all_ok = true;
   for (int rep = 0; rep < reps; rep++) {
     std::vector<Pt> W, Q;
-    if (dist == "clustered") clustered_sets(prm, 1000 + rep, W, Q);
-    else if (dist == "aligned" || dist == "misaligned") grid_sets(prm, 1000 + rep, dist == "misaligned", W, Q);
-    else gen_sets(prm, 1000 + rep, W, Q);
+    if (dist == "clustered") clustered_sets(prm, seed0 + rep, W, Q);
+    else if (dist == "aligned" || dist == "misaligned") grid_sets(prm, seed0 + rep, dist == "misaligned", W, Q);
+    else gen_sets(prm, seed0 + rep, W, Q);
     // F_bVOLE
-    VoleS vs; VoleR vr; double vt[7] = {0, 0, 0, 0, 0, 0, 0}, vc[7] = {0, 0, 0, 0, 0, 0, 0}; size_t vb[5] = {0, 0, 0, 0, 0};
-    Prg rS(77 + rep), rR(99 + rep);
+    VoleS vs; VoleR vr; double vt[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0}, vc[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0}; size_t vb[6] = {0, 0, 0, 0, 0, 0};
+    Prg rS(77 + rep + (seed0 - 1000)), rR(99 + rep + (seed0 - 1000));  // as before for the default seed
     std::vector<Fpp> X;
     { Receiver tmp(prm, W, rR, threads); X = tmp.vole_inputs(); }
     if (vole == "lpn") {
       LvoleS ss; LvoleR rs; Bytes sidv(16, 0); rS.bytes(sidv.data(), 16);
-      Bytes v1, v2, v3, v4, v5;
+      Bytes v1, v2, v3, v4, v5, v6;
       auto st = [&](int i, const std::function<void()>& f) { Timer t; double c = cpu_seconds(); f(); vt[i] = t.sec(); vc[i] = cpu_seconds() - c; };
       try {
         st(0, [&] { v1 = lvole_v1(prm, cfg, rS, ss, sidv, threads); });
@@ -88,27 +92,30 @@ int main(int argc, char** argv) {
         st(4, [&] { lvole_check(prm, v4, ss); });
         st(5, [&] { v5 = lvole_v5(prm, ss); });
         st(6, [&] { lvole_confirm(prm, v5, rs); });
+        st(7, [&] { v6 = lvole_v6(prm, rs, threads); });
+        st(8, [&] { lvole_derand(prm, v6, vs, threads); });
       } catch (Abort& e) { printf("  VOLE abort: %s\n", e.what()); return 1; }
-      vb[0] = v1.size(); vb[1] = v2.size(); vb[2] = v3.size(); vb[3] = v4.size(); vb[4] = v5.size();
+      vb[0] = v1.size(); vb[1] = v2.size(); vb[2] = v3.size(); vb[3] = v4.size(); vb[4] = v5.size(); vb[5] = v6.size();
     } else {
-      Prg rD(5 + rep); vole_dealer(prm, X, rD, vs, vr);
+      Prg rD(5 + rep + (seed0 - 1000)); vole_dealer(prm, X, rD, vs, vr);
     }
     SessionResult res = run_session(prm, W, Q, 4242 + rep, threads, SenderTamper(), ReceiverTamper(), &vs, &vr);
     bool ok = !res.aborted && res.out == exact(prm, W, Q);
     all_ok &= ok;
-    double comp_s = res.wall[0] + res.wall[1] + res.wall[3] + res.wall[5] + vt[0] + vt[2] + vt[4] + vt[5];
-    double comp_r = res.wall[2] + res.wall[4] + res.fin_wall + vt[1] + vt[3] + vt[6];
+    double comp_s = res.wall[0] + res.wall[1] + res.wall[3] + res.wall[5] + vt[0] + vt[2] + vt[4] + vt[5] + vt[8];
+    double comp_r = res.wall[2] + res.wall[4] + res.fin_wall + vt[1] + vt[3] + vt[6] + vt[7];
     double proto_b = 0; for (int i = 1; i <= 5; i++) proto_b += (double)res.size[i];
-    double vole_b = (double)(vb[0] + vb[1] + vb[2] + vb[3] + vb[4]);
-    // flights: V1 | V2 | V3+M1 | V4+M2 | V5+M3 | M4 | M5 (semi-honest: no M4, M5; dealer: no V1, V2)
-    int flights = (prm.full ? 5 : 3) + (vole == "lpn" ? 2 : 0);
+    double vole_b = (double)(vb[0] + vb[1] + vb[2] + vb[3] + vb[4] + vb[5]);
+    // flights: V1 | V2 | V3 | V4 | V5 | V6 | M1 | M2 | M3 | M4 | M5 (dealer: M1..M5): the VOLE runs before the
+    // protocol. The semi-honest variant needs no such order: V1 | V2 | V3+M1 | V4+V6+M2 | V5+M3
+    int flights = (prm.full ? 5 : 3) + (vole == "lpn" ? (prm.full ? 6 : 2) : 0);
     auto net = [&](double bw, double rtt) { return comp_s + comp_r + flights * rtt / 2 + (proto_b + vole_b) * 8 / bw; };
     tot_compute.push_back(comp_s + comp_r); s_comp.push_back(comp_s); r_comp.push_back(comp_r); r_edge.push_back(res.r_edge); s_m5.push_back(res.wall[5]);
     tot_lan.push_back(net(10e9, 0.02e-3)); tot_wan.push_back(net(400e6, 80e-3));
     comm_proto = proto_b; comm_vole = vole_b;
     printf("  rep %d: %s (%zu matches)%s\n", rep, ok ? "ok" : "MISMATCH", res.out.size(), res.aborted ? (" abort: " + res.abort_msg).c_str() : "");
-    if (vole == "lpn") printf("    VOLE   V1 (S) %6.3f s  V2 (R) %6.3f s  V3 (S) %6.3f s  V4 (R) %6.3f s  check+V5 (S) %6.3f s  | %8.3f MB (V1 %.3f, V2 %.3f, V3 %.3f, V4+V5 %.4f)\n",
-                              vt[0], vt[1], vt[2], vt[3], vt[4] + vt[5] + vt[6], vole_b / 1048576, vb[0] / 1048576.0, vb[1] / 1048576.0, vb[2] / 1048576.0, (vb[3] + vb[4]) / 1048576.0);
+    if (vole == "lpn") printf("    VOLE   V1 (S) %6.3f s  V2 (R) %6.3f s  V3 (S) %6.3f s  V4 (R) %6.3f s  check+V5 (S) %6.3f s  confirm+V6 (R) %6.3f s  derand (S) %6.3f s  | %8.3f MB (V1 %.3f, V2 %.3f, V3 %.3f, V4 %.4f, V5 %.4f, V6 %.3f)\n",
+                              vt[0], vt[1], vt[2], vt[3], vt[4] + vt[5], vt[6] + vt[7], vt[8], vole_b / 1048576, vb[0] / 1048576.0, vb[1] / 1048576.0, vb[2] / 1048576.0, vb[3] / 1048576.0, vb[4] / 1048576.0, vb[5] / 1048576.0);
     for (int i = 0; i < 6; i++)
       if (i == 0 || res.size[i] || (i == 4 && !prm.full)) printf("    %-11s wall %7.3f s  cpu %7.3f s  %8.3f MB\n", step_name[i], res.wall[i], res.cpu[i], res.size[i] / 1048576.0);
     printf("    finish (R)  wall %7.3f s  cpu %7.3f s\n", res.fin_wall, res.fin_cpu);

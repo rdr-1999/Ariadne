@@ -216,6 +216,8 @@ struct Sender {
       mul(dd[1][t], dd[0][t], c[t]);
     }
   }
+  // the keys after the VOLE's last derandomization (V6, which travels with M2), before msg3
+  void set_keys(const VoleS& v) { K = v.K; }
   const Fpp& Kv(long e, int t) const { return K[(size_t)e * prm.n_pos + t]; }
 
   Bytes msg1(const Bytes& sid_) {  // S7: seed and ElGamal commitments to theta^K of the sacrificed instances

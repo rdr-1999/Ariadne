@@ -17,7 +17,7 @@ R=${1:-10}; S=${2:-3}; CPU=${CPU:-2}
 N=2^12
 if [ "${QUICK:-0}" = 1 ]; then R=2; S=2; N=2^8; fi
 # IN_RUN=1: called by run_benchmarks.sh, which runs nothing else meanwhile
-if [ "${IN_RUN:-0}" != 1 ] && { pgrep -x bench_protocol > /dev/null || pgrep -x bench_net > /dev/null || pgrep -f 'sh run_benchmarks.sh|sh tools/run_net.sh' > /dev/null; }; then
+if [ "${IN_RUN:-0}" != 1 ] && { pgrep -x bench_protocol > /dev/null || pgrep -x bench_net > /dev/null || pgrep -f 'sh run_benchmarks.sh|sh tools/run_net.sh|sh tools/radii.sh' > /dev/null; }; then
   echo "another benchmark is running (see: ps aux | grep -E 'bench_|run_benchmarks|run_net'); stop it first" >&2; exit 1
 fi
 make -s build/bench_protocol

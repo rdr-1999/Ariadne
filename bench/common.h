@@ -12,7 +12,8 @@ inline long parse_count(const char* s) {
   if (t.size() > 2 && t[0] == '2' && t[1] == '^') return 1L << atoi(t.c_str() + 2);
   return atol(s);
 }
-// the exact output in O(N + M) time: hash the sender's points into cells of side delta + 1
+// the exact output in O(N + M) time: hash the sender's points into cells of side delta + 1 (every
+// radius is at most delta); a sender point matches within its own radius, and is output with it
 inline std::set<std::pair<long, Pt>> exact(const Params& prm, const std::vector<Pt>& W, const std::vector<Pt>& Q) {
   struct H { size_t operator()(const Pt& p) const { size_t h = 0; for (auto x : p) h = h * 0x9e3779b97f4a7c15ULL + x; return h; } };
   std::unordered_map<Pt, std::vector<size_t>, H> grid;
@@ -27,7 +28,7 @@ inline std::set<std::pair<long, Pt>> exact(const Params& prm, const std::vector<
       for (int j = 0; j < prm.d; j++) { int off = (int)(v % 3) - 1; v /= 3; if ((off < 0 && c[j] == 0)) ok = false; nb[j] = c[j] + off; }
       if (!ok) continue;
       auto it = grid.find(nb); if (it == grid.end()) continue;
-      for (size_t qi : it->second) if (linf(W[i].data(), Q[qi].data(), prm.d) <= prm.delta) out.insert({(long)i, Q[qi]});
+      for (size_t qi : it->second) if (linf(W[i].data(), Q[qi].data(), prm.d) <= prm.radius_of(Q[qi])) out.insert({(long)i, Q[qi]});
     }
   }
   return out;

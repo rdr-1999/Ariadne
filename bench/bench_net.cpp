@@ -11,7 +11,7 @@
 //   bw=, rtt=      bandwidth (bit/s) and round-trip time (s) for the model printed next to the measurement
 //                  (default: the WAN of ZC26, 400e6 and 0.08; the LAN model is always printed too)
 //   and the options of bench_protocol: lam=, vole=lpn|dealer, w=, lpn_t=, lpn_kb=, mode=full|semi,
-//   dist=uniform|clustered|aligned|misaligned, edge=fixed|fast, table=fixed|fast
+//   dist=uniform|clustered|aligned|misaligned, edge=fixed|fast, table=fixed|fast, radii=, rchoice=
 //
 // Each rep is a fresh session on the sets of bench_protocol (same seeds). Both parties prepare
 // their inputs, then the receiver sends a start signal; the clock starts when the sender receives
@@ -35,7 +35,7 @@
 using namespace ari;
 
 struct Opts {
-  std::vector<int> Lam; std::string vole = "lpn", mode = "full", dist = "uniform", edge = "fixed", table = "fixed", role = "both", host = "127.0.0.1", cpus;
+  std::vector<int> Lam; std::string vole = "lpn", mode = "full", dist = "uniform", edge = "fixed", table = "fixed", role = "both", host = "127.0.0.1", cpus, radii = "fixed", rchoice = "uniform";
   int wk = 16, port = 7700; double bw = 400e6, rtt = 0.08; LpnCfg cfg;
 };
 
@@ -60,6 +60,7 @@ static Inputs make_inputs(const Params& prm, const Opts& o, int rep) {
   if (o.dist == "clustered") clustered_sets(prm, 1000 + rep, in.W, in.Q);
   else if (o.dist == "aligned" || o.dist == "misaligned") grid_sets(prm, 1000 + rep, o.dist == "misaligned", in.W, in.Q);
   else gen_sets(prm, 1000 + rep, in.W, in.Q);
+  add_radii(prm, 1000 + rep, in.Q, o.rchoice);  // with several allowed radii: one per sender point
   return in;
 }
 static Bytes session_id(const Params& prm, int rep) {
@@ -174,7 +175,7 @@ static RecvOut run_receiver(Conn& c, const Params& prm, const Opts& o, int rep, 
 
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
-  if (argc < 6) { fprintf(stderr, "usage: bench_net d u delta N M [threads] [reps] [role=both|S|R] [host=..] [port=..] [cpus=S:R] [bw=..] [rtt=..] [lam=..] [vole=lpn|dealer] [w=16] [lpn_t=128] [lpn_kb=40] [mode=full|semi] [dist=uniform|clustered|aligned|misaligned] [edge=fixed|fast] [table=fixed|fast]\n"); return 2; }
+  if (argc < 6) { fprintf(stderr, "usage: bench_net d u delta N M [threads] [reps] [role=both|S|R] [host=..] [port=..] [cpus=S:R] [bw=..] [rtt=..] [lam=..] [vole=lpn|dealer] [w=16] [lpn_t=128] [lpn_kb=40] [mode=full|semi] [dist=uniform|clustered|aligned|misaligned] [edge=fixed|fast] [table=fixed|fast] [radii=fixed|all|LIST] [rchoice=uniform|min|max|worst]\n"); return 2; }
   int d = atoi(argv[1]), u = atoi(argv[2]); uint64_t delta = strtoull(argv[3], 0, 10);
   long N = parse_count(argv[4]), M = parse_count(argv[5]);
   int threads = argc > 6 ? atoi(argv[6]) : 1, reps = argc > 7 ? atoi(argv[7]) : 1;
@@ -188,6 +189,8 @@ int main(int argc, char** argv) {
     else if (a.rfind("dist=", 0) == 0) o.dist = val(5);
     else if (a.rfind("edge=", 0) == 0) o.edge = val(5);
     else if (a.rfind("table=", 0) == 0) o.table = val(6);
+    else if (a.rfind("radii=", 0) == 0) o.radii = val(6);
+    else if (a.rfind("rchoice=", 0) == 0) o.rchoice = val(8);
     else if (a.rfind("role=", 0) == 0) o.role = val(5);
     else if (a.rfind("host=", 0) == 0) o.host = val(5);
     else if (a.rfind("port=", 0) == 0) o.port = atoi(val(5).c_str());
@@ -205,7 +208,8 @@ int main(int argc, char** argv) {
     for (int l = 0; l <= (keep_top ? L_top : L_top - 1); l++) o.Lam.push_back(l);
   }
   if (o.wk > u) o.wk = u;
-  Params prm(d, u, delta, N, M, o.Lam, 0, -1, o.mode == "full", o.wk);
+  Params prm(d, u, delta, N, M, o.Lam, 0, -1, o.mode == "full", o.wk, parse_radii(o.radii, delta));
+  const std::string radii_note = prm.var ? " radii=" + prm.radii_str() + " rchoice=" + o.rchoice : "";  // only when the radii vary
   prm.edge_fixed = o.edge != "fast"; prm.table_fixed = o.table != "fast";
   std::string lams; for (int l : prm.Lam) lams += (lams.empty() ? "" : ",") + std::to_string(l);
   const int flights = (prm.full ? 5 : 3) + (o.vole == "lpn" ? (prm.full ? 6 : 2) : 0);
@@ -244,6 +248,7 @@ int main(int argc, char** argv) {
     printf("Ariadne over TCP (%s): d=%d u=%d delta=%llu N=%ld M=%ld Lam={%s} w=%d (%d VOLE keys); %d thread(s) per party, %d rep(s), VOLE %s, %s, %s points, %s edge check, %s table, %d flights\n",
            o.role == "both" ? "two processes, 127.0.0.1" : ("to " + o.host).c_str(), d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.w, prm.n_groups(), threads, reps,
            o.vole.c_str(), prm.full ? "malicious" : "semi-honest variant", o.dist.c_str(), prm.edge_fixed ? "fixed-schedule" : "class-ordered", prm.table_fixed ? "fixed-work" : "cover-ordered", flights);
+    if (prm.var) printf("  radii: R={%s} (f=%d over R), radius per point: %s\n", prm.radii_str().c_str(), prm.f_max, o.rchoice.c_str());
     std::vector<double> e2e, sc, rc, mlan, mnet; bool all_ok = true; size_t bytes = 0;
     for (int rep = 0; rep < reps; rep++) {
       size_t s0 = c.sent, r0 = c.recvd;
@@ -262,9 +267,9 @@ int main(int argc, char** argv) {
     auto med = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v[v.size() / 2]; };
     std::sort(e2e.begin(), e2e.end());
     printf("  measured (median of %d): %.3f s (min %.3f, max %.3f)\n", reps, med(e2e), e2e.front(), e2e.back());
-    printf("RESULT net=tcp role=%s d=%d u=%d delta=%llu N=%ld M=%ld lam=%s w=%d keys=%d lpn_t=%d lpn_kb=%d threads=%d vole=%s mode=%s dist=%s edge=%s table=%s comm_mb=%.3f flights=%d measured_s=%.3f sender_s=%.3f receiver_s=%.3f model_lan_s=%.3f model_s=%.3f model_bw=%.0f model_rtt=%.6f reps=%d check=%s\n",
+    printf("RESULT net=tcp role=%s d=%d u=%d delta=%llu N=%ld M=%ld lam=%s w=%d keys=%d lpn_t=%d lpn_kb=%d threads=%d vole=%s mode=%s dist=%s edge=%s table=%s%s comm_mb=%.3f flights=%d measured_s=%.3f sender_s=%.3f receiver_s=%.3f model_lan_s=%.3f model_s=%.3f model_bw=%.0f model_rtt=%.6f reps=%d check=%s\n",
            o.role.c_str(), d, u, (unsigned long long)delta, N, M, lams.c_str(), prm.w, prm.n_groups(), o.vole == "lpn" ? o.cfg.t : 0, o.vole == "lpn" ? o.cfg.kb : 0, threads,
-           o.vole.c_str(), o.mode.c_str(), o.dist.c_str(), prm.full ? (prm.edge_fixed ? "fixed" : "fast") : "none", prm.table_fixed ? "fixed" : "fast", bytes / 1048576.0, flights, med(e2e), med(sc), med(rc), med(mlan), med(mnet), o.bw, o.rtt, reps, all_ok ? "ok" : "MISMATCH");
+           o.vole.c_str(), o.mode.c_str(), o.dist.c_str(), prm.full ? (prm.edge_fixed ? "fixed" : "fast") : "none", prm.table_fixed ? "fixed" : "fast", radii_note.c_str(), bytes / 1048576.0, flights, med(e2e), med(sc), med(rc), med(mlan), med(mnet), o.bw, o.rtt, reps, all_ok ? "ok" : "MISMATCH");
     return all_ok ? 0 : 1;
   } catch (Abort& e) { printf("abort: %s\n", e.what()); return 1; }
   catch (std::exception& e) { printf("error: %s\n", e.what()); return 1; }

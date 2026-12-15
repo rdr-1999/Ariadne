@@ -174,6 +174,25 @@ w = 1: one VOLE key per position, DDH only. w > 1: d·⌈u/w⌉ keys, (2^w − 1
 | 2 | 32 | 32 | 65536 | 1024 | 32 | 86.40 | 133 | 219 | 5.009 | 5.193 | 10.04 | 1395 |
 | 2 | 32 | 30 | 2700 | 1000000 | 32 | 1857 | 9.712 | 1867 | 39.09 | 40.65 | 78.68 | 7320 |
 
+### A radius per sender point (d = 2, u = 32, N = M = 2^12, one thread)
+
+R: the allowed radii (δ = max R). Each point's radius is drawn uniformly from R, or is the same for every point (min, max, or worst: the radius with the largest cover). f: the largest cover per side over R; every point fills f^2 table slots (f = 7 for one radius, δ = 32).
+
+| δ | R | Radius per point | Points | f | Protocol MB | Total MB | Sender s | M5 s | Receiver s | Compute s | LAN s | WAN s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | δ only | – | uniform | – | 10.57 | 23.03 | 1.918 | 0.619 | 4.173 | 6.085 | 6.104 | 7.008 |
+| 32 | {1-32} | uniform | uniform | 9 | 13.89 | 26.35 | 2.292 | 0.998 | 4.192 | 6.482 | 6.504 | 7.474 |
+| 32 | {1-32} | max | uniform | 9 | 13.89 | 26.35 | 2.287 | 0.997 | 4.197 | 6.487 | 6.510 | 7.480 |
+| 32 | {8,16,32} | uniform | uniform | 7 | 10.76 | 23.22 | 1.900 | 0.621 | 4.177 | 6.082 | 6.102 | 7.010 |
+| 32 | {1-32} | min | uniform | 9 | 13.89 | 26.35 | 2.318 | 1.021 | 4.269 | 6.589 | 6.611 | 7.581 |
+| 32 | {1-32} | worst | uniform | 9 | 13.89 | 26.35 | 2.287 | 0.998 | 4.181 | 6.466 | 6.488 | 7.458 |
+| 32 | {1-32} | uniform | clustered | 9 | 13.89 | 26.35 | 2.258 | 0.989 | 4.457 | 6.716 | 6.738 | 7.708 |
+| 32 | {1-32} | uniform | uniform, semi-honest | 9 | 12.55 | 24.93 | 2.108 | – | 2.535 | 4.639 | 4.660 | 5.361 |
+| 16 | {1-16} | uniform | uniform | 7 | 9.409 | 21.87 | 1.714 | 0.610 | 3.285 | 5.004 | 5.023 | 5.903 |
+| 64 | {1-64} | uniform | uniform | 11 | 19.42 | 31.88 | 2.869 | 1.487 | 5.007 | 7.884 | 7.910 | 8.992 |
+| 128 | {1-128} | uniform | uniform | 13 | 26.02 | 38.48 | 3.551 | 2.059 | 6.029 | 9.573 | 9.606 | 10.82 |
+| 256 | {1-256} | uniform | uniform | 15 | 34.48 | 46.95 | 4.346 | 2.730 | 7.076 | 11.41 | 11.45 | 12.84 |
+
 ### Two processes over TCP, emulated network (tc netem on lo), one thread per party
 
 Model: the computation of this run plus bytes/bandwidth and RTT/2 per flight (bench_protocol's model).

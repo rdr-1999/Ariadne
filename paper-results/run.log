@@ -1,15 +1,5 @@
 nohup: ignoring input
-mkdir -p build
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_core.cpp -o build/test_core -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_simd.cpp -o build/test_simd -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_protocol.cpp -o build/test_protocol -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_vole.cpp -o build/test_vole -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/party.cpp -o build/party -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/dump_params.cpp -o build/dump_params -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_core.cpp -o build/bench_core -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_simd.cpp -o build/bench_simd -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_protocol.cpp -o build/bench_protocol -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_net.cpp -o build/bench_net -lcrypto -lpthread
+make: Nothing to be done for 'all'.
 == test_core
 all core tests passed (0 failures)
 == test_simd

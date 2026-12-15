@@ -7,8 +7,9 @@
 # Every run checks the receiver's output against the exact answer and prints "check=MISMATCH" if
 # they differ. The slowest cells (d = 4 at 2^12, d = 3 at 2^16) come near the end, so an interrupted
 # run keeps everything before them. Runs that need more memory than the machine has are skipped.
-# The run ends with the timing experiment of the edge check (tools/edge_alternate.sh, 12 minutes on
-# the paper's machine), which needs the machine to itself.
+# A radius per sender point is measured by tools/radii.sh (radii.txt) before the slowest cells. The
+# run ends with the timing experiment of the edge check (tools/edge_alternate.sh, 12 minutes on the
+# paper's machine), which needs the machine to itself.
 set -e
 START=$(date +%s)
 T=${1:-32}
@@ -32,7 +33,7 @@ run() {
     $B "$@" >> "$f" || echo "bench_protocol $* exited with an error" | tee -a "$f"
   fi
 }
-rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt $OUT/edge_alternate.txt
+rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt $OUT/radii.txt $OUT/edge_alternate.txt
 
 # headline: d = 2, u = 32, delta = 32, N = M = 2^12 (the setting of the paper's Table 2). Defaults:
 # the LPN-based VOLE with noise weight 128, key groups of w = 16 bits (4 VOLE keys)
@@ -110,6 +111,11 @@ fi
 if [ $QUICK = 0 ]; then
   run 20 $OUT/grs23.txt 2 32 30 2700 1000000 $T 1
 fi
+
+# a radius per sender point (tools/radii.sh): the headline setting with one radius against all radii
+# 1..delta, a menu of radii, the extremes of the radius choice, clustered points and the semi-honest
+# variant; then all radii for other delta
+QUICK=$QUICK RESULTS=$OUT IN_RUN=1 sh tools/radii.sh
 
 # the slowest cells of the grid: one repetition each
 if [ $QUICK = 0 ]; then

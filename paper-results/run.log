@@ -1,15 +1,5 @@
 nohup: ignoring input
-mkdir -p build
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_core.cpp -o build/test_core -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_simd.cpp -o build/test_simd -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_protocol.cpp -o build/test_protocol -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/test_vole.cpp -o build/test_vole -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/party.cpp -o build/party -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes tests/dump_params.cpp -o build/dump_params -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_core.cpp -o build/bench_core -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_simd.cpp -o build/bench_simd -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_protocol.cpp -o build/bench_protocol -lcrypto -lpthread
-g++ -O3 -march=native -std=c++17 -Wall -Wno-unused-function -Wno-ignored-attributes bench/bench_net.cpp -o build/bench_net -lcrypto -lpthread
+make: Nothing to be done for 'all'.
 == test_core
 all core tests passed (0 failures)
 == test_simd
@@ -19,8 +9,8 @@ all SIMD tests passed (0 failures)
 [attack] broken link + guessed sacrificed bits, lam_link=2: link check passed 11/60 (expect ~15); of those, the edge check aborted 11
 all protocol tests passed in 5.5 s (0 failures)
 == test_vole
-[tamper] S changes a level sum and ignores its check: 11/24 aborted by the receiver's confirmation, 13/24 unaffected
-[tamper] R: one COPEe correction changed: 10/24 aborted (key bit 1), 14/24 unaffected (key bit 0)
+[tamper] R: one COPEe correction changed: 10/24 aborted by the sender's COPEe check before V5 (key bit 1), 14/24 unaffected (key bit 0)
+[tamper] R: wrong COPEe check value in a group: 4/4 aborted by the sender before V5
 all VOLE tests passed (0 failures)
 == parameters vs reference model
 13/13 parameter sets agree with the reference model

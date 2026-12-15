@@ -1,6 +1,13 @@
 // Parameters and the derived public structure of Ariadne (Sections 5-7): covers, segments, the
 // instance tree, classes and tree statements. A line-by-line port of the reference model's
 // Params class (tools/ref/mfpsi_ref.py), so that the encodings and orderings agree byte for byte.
+//
+// Radii. Every sender point has a radius from a public set R of allowed radii, with delta = max R.
+// R = {delta} (the default) is Ariadne with one radius for every point; there a sender point is
+// (q_1, ..., q_d). With more than one radius (Params::var), a sender point is (q_1, ..., q_d, r)
+// with r in R, its cover is that of its own ball, its table entries carry r after q, every point
+// fills f_max^d slots with f_max the largest cover over all r in R, and the receiver outputs
+// (q_1, ..., q_d, r) for every sender point within distance r of one of its points.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -60,6 +67,9 @@ struct Params {
   static const int TAU = 16, HC = 16;                // tag bytes, edge-hash bytes
   int d, u; uint64_t delta; long N, M; bool full;
   int L_top, m, L_max, n_pos, cw, lam_link, beta, n_c;
+  std::vector<uint64_t> radii;  // the allowed radii R, increasing, delta = radii.back()
+  bool var = false;              // more than one allowed radius
+  int rb = 0;                    // bytes of the radius in a table entry: 0 unless var
   std::vector<int> Lam;
   std::vector<std::pair<int, int>> segs;  // (first bit index t0, width); t0 = 0 is the MSB
   std::vector<Node> nodes;
@@ -67,7 +77,7 @@ struct Params {
   std::vector<int> fine_id;               // fine_id[rank index] = node id
   std::vector<Class> classes;
   std::vector<Dleq> dleq;
-  int f_max; long M_prime; int pay, ub; long n_inst;
+  int f_max; long M_prime; int pay, ub; long n_inst;  // f_max: the largest cover over all r in R
 
   // w: width of the key groups (Section 6). The positions of one coordinate are cut into groups of w
   // consecutive bits; the group of t has one VOLE key Delta_g, and Delta_t = 2^{e_t} Delta_g with
@@ -97,11 +107,18 @@ struct Params {
     return r;
   }
 
-  Params(int d_, int u_, uint64_t delta_, long N_, long M_, std::vector<int> Lam_ = {}, int beta_ = 0, int lam_link_ = -1, bool full_ = true, int w_ = 1)
+  Params(int d_, int u_, uint64_t delta_, long N_, long M_, std::vector<int> Lam_ = {}, int beta_ = 0, int lam_link_ = -1, bool full_ = true, int w_ = 1,
+         std::vector<uint64_t> radii_ = {})
       : d(d_), u(u_), delta(delta_), N(N_), M(M_), full(full_) {
     if (!(d >= 1 && u >= 1 && u <= 64 && delta >= 1 && (u == 64 || 2 * delta + 1 < (1ULL << u)) && N >= 1 && M >= 1)) throw std::invalid_argument("bad parameters");
     if (w_ < 1 || w_ > u) throw std::invalid_argument("bad key-group width");
     w = w_;
+    std::sort(radii_.begin(), radii_.end()); radii_.erase(std::unique(radii_.begin(), radii_.end()), radii_.end());
+    if (radii_.empty()) radii_.push_back(delta);
+    if (radii_.back() != delta) throw std::invalid_argument("the largest allowed radius must be delta");
+    if (radii_.size() > 65535) throw std::invalid_argument("too many allowed radii");
+    radii = radii_; var = radii.size() > 1;
+    rb = var ? (64 - __builtin_clzll(delta) + 7) / 8 : 0;
     L_top = 63 - __builtin_clzll(2 * delta + 1);
     if (Lam_.empty()) for (int l = 0; l <= L_top; l++) Lam_.push_back(l);
     std::sort(Lam_.begin(), Lam_.end()); Lam_.erase(std::unique(Lam_.begin(), Lam_.end()), Lam_.end());
@@ -160,9 +177,12 @@ struct Params {
       for (int j = 0; j < d; j++) for (int kk = 0; kk < (int)segs.size(); kk++) for (uint32_t pi = 0; pi < (1u << segs[kk].second); pi++) classes.push_back({j, kk, pi});
       for (int j = 0; j < d; j++) for (int kk = 0; kk < (int)segs.size(); kk++) for (int l = 1; l < segs[kk].second; l++) for (int bb = 0; bb < 2; bb++) dleq.push_back({j, kk, l, bb});
     }
-    f_max = f_max_of(delta, Lam, L_top);
+    if ((double)radii.size() * std::ldexp(1.0, L_top + 2) > 1e9) throw std::invalid_argument("radius set too large to bound its covers");
+    f_max = 0;
+    for (uint64_t r : radii) f_max = std::max(f_max, f_max_of(r, Lam, L_top));
     M_prime = M; for (int j = 0; j < d; j++) M_prime *= f_max;
     pay = (d * u + 7) / 8; ub = (u + 7) / 8;
+    if (TAU + pay + rb > 136) throw std::invalid_argument("points too long for a table entry");
     n_inst = N + lam_link + 1;
   }
   long rank_index(const std::vector<int>& r) const {  // inverse of ranks[]
@@ -193,7 +213,35 @@ struct Params {
     e.push_back((uint8_t)m); for (int l : Lam) e.push_back((uint8_t)l);
     e.push_back((uint8_t)beta); e.push_back((uint8_t)lam_link); e.push_back((uint8_t)full);
     if (w != 1) e.push_back((uint8_t)w);  // spec v1.2: the key-group width, when it is not 1
+    if (var) {  // spec v1.3: the allowed radii, when there are several: 'R', their number, each in 8 bytes
+      e.push_back('R'); e.push_back((uint8_t)(radii.size() >> 8)); e.push_back((uint8_t)radii.size());
+      for (uint64_t r : radii) for (int i = 7; i >= 0; i--) e.push_back((uint8_t)(r >> (8 * i)));
+    }
     return e;
+  }
+  int pl() const { return pay + rb; }  // payload bytes of a table entry: the point, then its radius
+  bool in_R(uint64_t r) const { return std::binary_search(radii.begin(), radii.end(), r); }
+  uint64_t radius_of(const Pt& q) const { return var ? q[d] : delta; }  // of a sender point
+  // payload: enc_q, then the radius in rb bytes (big-endian) when var
+  void enc_payload(uint8_t* out, const uint64_t* pt, uint64_t r) const {
+    enc_q(out, pt);
+    for (int i = 0; i < rb; i++) out[pay + i] = (uint8_t)(r >> (8 * (rb - 1 - i)));
+  }
+  bool dec_payload(uint64_t* pt, uint64_t& r, const uint8_t* in) const {
+    if (!dec_q(pt, in)) return false;
+    r = delta;
+    if (var) { r = 0; for (int i = 0; i < rb; i++) r = (r << 8) | in[pay + i]; }
+    return true;
+  }
+  std::string radii_str() const {  // e.g. "1-32" or "8,16,32"
+    std::string s;
+    for (size_t i = 0; i < radii.size();) {
+      size_t k = i; while (k + 1 < radii.size() && radii[k + 1] == radii[k] + 1) k++;
+      if (!s.empty()) s += ",";
+      s += std::to_string(radii[i]); if (k > i) s += "-" + std::to_string(radii[k]);
+      i = k + 1;
+    }
+    return s;
   }
   size_t enc_P_len() const { return (size_t)d + (size_t)d * ub; }
   void enc_P(uint8_t* out, const int* levels, const uint64_t* prefs) const {
@@ -222,23 +270,43 @@ struct Params {
     out[0] = (uint8_t)c.j; out[1] = (uint8_t)(c.k >> 8); out[2] = (uint8_t)c.k;
     out[3] = (uint8_t)(c.pi >> 24); out[4] = (uint8_t)(c.pi >> 16); out[5] = (uint8_t)(c.pi >> 8); out[6] = (uint8_t)c.pi;
   }
-  // the cover of a sender point: per coordinate, the minimum cover of its interval clipped to U
-  std::vector<std::vector<Cell>> covers(const uint64_t* q) const {
+  // the cover of a sender point with radius r: per coordinate, the minimum cover of its interval
+  // clipped to U
+  std::vector<std::vector<Cell>> covers(const uint64_t* q, uint64_t r) const {
     std::vector<std::vector<Cell>> cv(d);
     for (int j = 0; j < d; j++) {
-      uint64_t lo = q[j] >= delta ? q[j] - delta : 0;
-      uint64_t hi = (umax() - q[j] >= delta) ? q[j] + delta : umax();
+      uint64_t lo = q[j] >= r ? q[j] - r : 0;
+      uint64_t hi = (umax() - q[j] >= r) ? q[j] + r : umax();
       cv[j] = min_cover(lo, hi, Lam);
     }
     return cv;
   }
+  std::vector<std::vector<Cell>> covers(const uint64_t* q) const { return covers(q, delta); }
   std::string describe() const {
     char b[256];
     snprintf(b, sizeof b, "d=%d u=%d delta=%llu N=%ld M=%ld Lam={%d..%d}(m=%d) beta=%d lam_link=%d f=%d M'=%ld nodes=%d classes=%zu w=%d",
              d, u, (unsigned long long)delta, N, M, Lam.front(), Lam.back(), m, beta, lam_link, f_max, M_prime, n_nodes(), classes.size(), w);
-    return b;
+    return var ? std::string(b) + " R={" + radii_str() + "}" : std::string(b);
   }
 };
+// a radius set from the command line: "fixed" (just delta), "all" (1, ..., delta), or a list of radii
+// and ranges such as "8,16,32" or "1-4,8,16-32"
+inline std::vector<uint64_t> parse_radii(const std::string& spec, uint64_t delta) {
+  std::vector<uint64_t> R;
+  if (spec.empty() || spec == "fixed") return R;
+  if (spec == "all") { for (uint64_t r = 1; r <= delta; r++) R.push_back(r); return R; }
+  size_t p = 0;
+  while (p < spec.size()) {
+    size_t q = spec.find(',', p); std::string part = spec.substr(p, q == std::string::npos ? std::string::npos : q - p);
+    size_t dash = part.find('-');
+    uint64_t a = std::stoull(part), b = dash == std::string::npos ? a : std::stoull(part.substr(dash + 1));
+    if (b < a || b - a > 1000000) throw std::invalid_argument("bad radius range");
+    for (uint64_t r = a; r <= b; r++) R.push_back(r);
+    if (q == std::string::npos) break;
+    p = q + 1;
+  }
+  return R;
+}
 inline uint64_t linf(const uint64_t* a, const uint64_t* b, int d) {
   uint64_t m = 0;
   for (int j = 0; j < d; j++) m = std::max(m, a[j] > b[j] ? a[j] - b[j] : b[j] - a[j]);

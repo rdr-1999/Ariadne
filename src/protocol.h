@@ -203,7 +203,11 @@ struct Sender {
   std::vector<Aff> D; Aff Zp;
   std::vector<uint8_t> m5_classes_ok;
 
-  Sender(const Params& p, std::vector<Pt> q, Prg& r, int th = 1, SenderTamper t = SenderTamper()) : prm(p), Q(std::move(q)), rng(r), threads(th), tam(std::move(t)) {}
+  // a sender point is (q_1, ..., q_d), or (q_1, ..., q_d, r) with r in R when the radii vary (Params::var)
+  Sender(const Params& p, std::vector<Pt> q, Prg& r, int th = 1, SenderTamper t = SenderTamper()) : prm(p), Q(std::move(q)), rng(r), threads(th), tam(std::move(t)) {
+    for (auto& x : Q)
+      if (x.size() != (size_t)prm.d + (prm.var ? 1 : 0) || (prm.var && !prm.in_R(x[prm.d]))) throw std::invalid_argument("a sender point needs d coordinates, and a radius from R when the radii vary");
+  }
 
   void keygen(const VoleS& v) {  // S6: d_{t,1} = d_{t,0} theta^Delta_t
     Delta = v.Delta; K = v.K;
@@ -216,6 +220,8 @@ struct Sender {
       mul(dd[1][t], dd[0][t], c[t]);
     }
   }
+  // the keys after the VOLE's last derandomization (V6, which travels with M2), before msg3
+  void set_keys(const VoleS& v) { K = v.K; }
   const Fpp& Kv(long e, int t) const { return K[(size_t)e * prm.n_pos + t]; }
 
   Bytes msg1(const Bytes& sid_) {  // S7: seed and ElGamal commitments to theta^K of the sacrificed instances
@@ -491,25 +497,25 @@ struct Sender {
   // distinct cell and one hash per entry, so that its duration depends on the sender's points.
   // Its cover exponents use coord_exp_var, the version whose work follows the levels.
   Bytes table_fast() {
-    const int d = prm.d; const size_t EL = Params::TAU + prm.pay, PL = prm.enc_P_len();
-    const size_t RL = PL + (size_t)prm.pay;  // record: enc_P || enc_q
+    const int d = prm.d; const size_t EL = Params::TAU + prm.pl(), PL = prm.enc_P_len();
+    const size_t RL = PL + (size_t)prm.pl();  // record: enc_P || enc_q || radius
     std::vector<size_t> off(Q.size() + 1, 0);
     for (size_t qi = 0; qi < Q.size(); qi++) {
-      auto cv = prm.covers(Q[qi].data()); size_t c = 1; for (auto& x : cv) c *= x.size(); off[qi + 1] = off[qi] + c;
+      auto cv = prm.covers(Q[qi].data(), prm.radius_of(Q[qi])); size_t c = 1; for (auto& x : cv) c *= x.size(); off[qi + 1] = off[qi] + c;
     }
     std::vector<uint8_t> rec(off.back() * RL); std::vector<Fp> rexp(off.back());
     parallel_for(Q.size(), threads, [&](size_t b, size_t e) {
-      std::vector<uint8_t> qe(prm.pay);
+      std::vector<uint8_t> qe(prm.pl());
       for (size_t qi = b; qi < e; qi++) {
-        auto cv = prm.covers(Q[qi].data());
+        auto cv = prm.covers(Q[qi].data(), prm.radius_of(Q[qi]));
         std::vector<std::vector<Fp>> ce(d);
         for (int j = 0; j < d; j++) for (auto& c : cv[j]) ce[j].push_back(coord_exp_var(j, c.level, c.prefix));
-        prm.enc_q(qe.data(), Q[qi].data());
+        prm.enc_payload(qe.data(), Q[qi].data(), prm.radius_of(Q[qi]));
         std::vector<size_t> ix(d, 0);
         for (size_t r = off[qi];; r++) {
           int lv[8]; uint64_t pf[8]; Fp ex_ = z;
           for (int j = 0; j < d; j++) { lv[j] = cv[j][ix[j]].level; pf[j] = cv[j][ix[j]].prefix; mul(ex_, ex_, ce[j][ix[j]]); }
-          prm.enc_P(&rec[r * RL], lv, pf); memcpy(&rec[r * RL + PL], qe.data(), prm.pay); rexp[r] = ex_;
+          prm.enc_P(&rec[r * RL], lv, pf); memcpy(&rec[r * RL + PL], qe.data(), prm.pl()); rexp[r] = ex_;
           int j = d - 1;
           while (j >= 0 && ++ix[j] == cv[j].size()) { ix[j] = 0; j--; }
           if (j < 0) break;
@@ -522,7 +528,7 @@ struct Sender {
     for (int pass = 0; pass < 2; pass++)
       for (auto& x : pass ? tam.orphan_entries : tam.extra_entries) {
         Extra ex; ex.key.resize(PL); prm.enc_P(ex.key.data(), x.levels.data(), x.prefs.data());
-        ex.qenc.resize(prm.pay); prm.enc_q(ex.qenc.data(), x.q.data());
+        ex.qenc.resize(prm.pl()); prm.enc_payload(ex.qenc.data(), x.q.data(), prm.radius_of(x.q));
         ex.e = cell_exp(x.levels.data(), x.prefs.data()); ex.o = x.o; ex.chained = pass == 0;
         extras.push_back(ex);
       }
@@ -595,7 +601,7 @@ struct Sender {
         for (int l = 0; l < 8 && g * 8 + l < total; l++) {
           uint8_t* ent = &L[(g * 8 + l) * EL];
           memcpy(ent, obuf[l], Params::TAU);
-          for (int i = 0; i < prm.pay; i++) ent[Params::TAU + i] = qenc[l][i] ^ obuf[l][Params::TAU + i];
+          for (int i = 0; i < prm.pl(); i++) ent[Params::TAU + i] = qenc[l][i] ^ obuf[l][Params::TAU + i];
         }
       }
     });
@@ -619,8 +625,8 @@ struct Sender {
   // real entries and their occurrence indices are unchanged.
   Bytes table() {
     if (!prm.table_fixed) return table_fast();
-    const int d = prm.d, fm = prm.f_max; const size_t EL = Params::TAU + prm.pay, PL = prm.enc_P_len();
-    const size_t RL = PL + (size_t)prm.pay;  // record: enc_P || enc_q
+    const int d = prm.d, fm = prm.f_max; const size_t EL = Params::TAU + prm.pl(), PL = prm.enc_P_len();
+    const size_t RL = PL + (size_t)prm.pl();  // record: enc_P || enc_q || radius
     size_t F = 1; for (int j = 0; j < d; j++) F *= (size_t)fm;
     const size_t NQ = std::max(Q.size(), (size_t)prm.M), NS = NQ * F;  // slots: M' for at most M points
     std::vector<uint8_t> rec(NS * RL), isreal(NS); std::vector<Fp> rexp(NS);
@@ -629,11 +635,12 @@ struct Sender {
       x += 0x9e3779b97f4a7c15ULL; x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL; x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL; return x ^ (x >> 31);
     };
     parallel_for(NQ, threads, [&](size_t b, size_t e) {
-      std::vector<uint8_t> qe(prm.pay), rl((size_t)d * fm);
+      std::vector<uint8_t> qe(prm.pl()), rl((size_t)d * fm);
       std::vector<Fp> ce((size_t)d * fm); std::vector<int> lvv((size_t)d * fm); std::vector<uint64_t> pfv((size_t)d * fm);
       for (size_t qi = b; qi < e; qi++) {
-        // a sender with fewer than M points (tests only) fills the slots of the missing ones with dummies
-        auto cv = qi < Q.size() ? prm.covers(Q[qi].data()) : std::vector<std::vector<Cell>>(d);
+        // a sender with fewer than M points (tests only) fills the slots of the missing ones with dummies;
+        // every point fills f_max^d slots, f_max being the largest cover over all allowed radii
+        auto cv = qi < Q.size() ? prm.covers(Q[qi].data(), prm.radius_of(Q[qi])) : std::vector<std::vector<Cell>>(d);
         for (int j = 0; j < d; j++) {
           if ((int)cv[j].size() > fm) throw std::logic_error("cover larger than f_max");
           for (int t = 0; t < fm; t++) {  // the cells of the cover, then dummy cells
@@ -644,7 +651,7 @@ struct Sender {
             ce[at] = coord_exp(j, lvv[at], pfv[at]);
           }
         }
-        if (qi < Q.size()) prm.enc_q(qe.data(), Q[qi].data()); else std::fill(qe.begin(), qe.end(), 0);
+        if (qi < Q.size()) prm.enc_payload(qe.data(), Q[qi].data(), prm.radius_of(Q[qi])); else std::fill(qe.begin(), qe.end(), 0);
         for (size_t r = 0; r < F; r++) {
           const size_t slot = qi * F + r; size_t v = r;
           int lv[8]; uint64_t pf[8]; Fp ex_ = z; uint8_t real = 1;
@@ -653,7 +660,7 @@ struct Sender {
             lv[j] = lvv[at]; pf[j] = pfv[at]; real &= rl[at]; mul(ex_, ex_, ce[at]);
           }
           uint8_t* rp = &rec[slot * RL];
-          if (real) { prm.enc_P(rp, lv, pf); memcpy(rp + PL, qe.data(), prm.pay); }
+          if (real) { prm.enc_P(rp, lv, pf); memcpy(rp + PL, qe.data(), prm.pl()); }
           else {  // 0xFF, then random bytes within the cell's encoding
             memset(rp, 0, RL); rp[0] = 0xFF;
             const uint64_t k = mix(sd1 ^ slot); const size_t nb = std::min<size_t>(8, PL - 1);
@@ -669,7 +676,7 @@ struct Sender {
     for (int pass = 0; pass < 2; pass++)
       for (auto& x : pass ? tam.orphan_entries : tam.extra_entries) {
         Extra ex; ex.key.resize(PL); prm.enc_P(ex.key.data(), x.levels.data(), x.prefs.data());
-        ex.qenc.resize(prm.pay); prm.enc_q(ex.qenc.data(), x.q.data());
+        ex.qenc.resize(prm.pl()); prm.enc_payload(ex.qenc.data(), x.q.data(), prm.radius_of(x.q));
         ex.e = cell_exp(x.levels.data(), x.prefs.data()); ex.o = x.o; ex.chained = pass == 0;
         extras.push_back(ex);
       }
@@ -743,7 +750,7 @@ struct Sender {
         for (int l = 0; l < 8 && g * 8 + l < NT; l++) {
           uint8_t* ent = &Lf[(g * 8 + l) * EL];
           memcpy(ent, obuf[l], Params::TAU);
-          for (int i = 0; i < prm.pay; i++) ent[Params::TAU + i] = qenc[l][i] ^ obuf[l][Params::TAU + i];
+          for (int i = 0; i < prm.pl(); i++) ent[Params::TAU + i] = qenc[l][i] ^ obuf[l][Params::TAU + i];
         }
       }
     });
@@ -945,7 +952,7 @@ struct Receiver {
     if (std::count(bad.begin(), bad.end(), 1)) throw Abort("bad point encoding");
     t_Y = tph.sec(); tph = Timer();
     if (!prm.full) {
-      size_t EL = Params::TAU + prm.pay;
+      size_t EL = Params::TAU + prm.pl();
       const uint8_t* t = rd.take((size_t)prm.M_prime * EL); L.assign(t, t + (size_t)prm.M_prime * EL);
       rd.done();
       return Bytes();
@@ -1103,9 +1110,10 @@ struct Receiver {
     if (std::count(fail.begin(), fail.end(), 1)) throw Abort("receiver: Fischlin equation failed");
   }
 
-  // S10, S11: the edge hash, then the lookups; returns pairs (receiver index, sender point)
+  // S10, S11: the edge hash, then the lookups; returns pairs (receiver index, sender point), the
+  // sender point with its radius appended when the radii vary
   std::set<std::pair<long, Pt>> finish(const Bytes& m5) {
-    const size_t EL = Params::TAU + prm.pay;
+    const size_t EL = Params::TAU + prm.pl();
     const uint8_t* Lp;
     if (prm.full) {
       Reader rd(m5);
@@ -1170,8 +1178,10 @@ struct Receiver {
             auto lo = probe(pad);
             if (lo == ord.end()) break;
             for (auto it = lo; it != ord.end() && memcmp(Lp + (size_t)*it * EL, pad, Params::TAU) == 0; ++it) {
-              uint8_t qe[64]; for (int x = 0; x < prm.pay; x++) qe[x] = Lp[(size_t)*it * EL + Params::TAU + x] ^ pad[Params::TAU + x];
-              if (prm.dec_q(qpt.data(), qe) && linf(W[i].data(), qpt.data(), d) <= prm.delta) local.push_back({(long)i, qpt});
+              uint8_t qe[136]; for (int x = 0; x < prm.pl(); x++) qe[x] = Lp[(size_t)*it * EL + Params::TAU + x] ^ pad[Params::TAU + x];
+              uint64_t rad;  // a point outside its own radius, or a radius outside R, is no match
+              if (!prm.dec_payload(qpt.data(), rad, qe) || (prm.var && !prm.in_R(rad)) || linf(W[i].data(), qpt.data(), d) > rad) continue;
+              if (prm.var) { Pt o(qpt); o.push_back(rad); local.push_back({(long)i, o}); } else local.push_back({(long)i, qpt});
             }
           }
         }
@@ -1187,8 +1197,8 @@ struct Receiver {
 };
 
 inline std::set<std::pair<long, Pt>> brute_force(const Params& prm, const std::vector<Pt>& W, const std::vector<Pt>& Q) {
-  std::set<std::pair<long, Pt>> out;
-  for (size_t i = 0; i < W.size(); i++) for (auto& q : Q) if (linf(W[i].data(), q.data(), prm.d) <= prm.delta) out.insert({(long)i, q});
+  std::set<std::pair<long, Pt>> out;  // a sender point within its radius, with that radius when the radii vary
+  for (size_t i = 0; i < W.size(); i++) for (auto& q : Q) if (linf(W[i].data(), q.data(), prm.d) <= prm.radius_of(q)) out.insert({(long)i, q});
   return out;
 }
 }  // namespace ari

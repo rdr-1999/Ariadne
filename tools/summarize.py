@@ -253,6 +253,23 @@ if U:
             f3(r["comm_mb"]), f3(r["compute_s"]), f3(r["lan_s"]), f3(r["wan_s"]), r["rss_mb"]))
     emit("")
 
+# 5b. a radius per sender point (tools/radii.sh)
+RA = results("radii.txt")
+if RA:
+    emit("### A radius per sender point (d = 2, u = 32, N = M = 2^12, one thread)\n")
+    emit("R: the allowed radii (δ = max R). Each point's radius is drawn uniformly from R, or is the same for every point "
+         "(min, max, or worst: the radius with the largest cover). f: the largest cover per side over R; every point "
+         "fills f^2 table slots (f = 7 for one radius, δ = 32).\n")
+    emit("| δ | R | Radius per point | Points | f | Protocol MB | Total MB | Sender s | M5 s | Receiver s | Compute s | LAN s | WAN s |")
+    emit("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for r in RA:
+        pts = r["dist"] + (", semi-honest" if r["mode"] == "semi" else "")
+        emit("| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            r["delta"], "{%s}" % r["radii"] if "radii" in r else "δ only", r.get("rchoice", "–"), pts, r.get("f", "–"),
+            f3(r["proto_mb"]), f3(r["comm_mb"]), f3(r["sender_s"]), f3(r["m5_s"]) if r["mode"] == "full" else "–",
+            f3(r["receiver_s"]), f3(r["compute_s"]), f3(r["lan_s"]), f3(r["wan_s"])))
+    emit("")
+
 # 6. two processes over TCP behind tc netem (tools/run_net.sh): measured against the model
 NT = results("net.txt")
 if NT:

@@ -5,8 +5,11 @@
 # The comparison with Zhang and Cao (ZC26) runs on one thread, as their numbers do; [threads] is used
 # by the multi-threaded runs (threads.txt, unbalanced.txt, grs23.txt and one headline line).
 # Every run checks the receiver's output against the exact answer and prints "check=MISMATCH" if
-# they differ. The slowest cells (d = 4 at 2^12, d = 3 at 2^16) come last, so an interrupted run
-# keeps everything before them. Runs that need more memory than the machine has are skipped.
+# they differ. The slowest cells (d = 4 at 2^12, d = 3 at 2^16) come near the end, so an interrupted
+# run keeps everything before them. Runs that need more memory than the machine has are skipped.
+# A radius per sender point is measured by tools/radii.sh (radii.txt) before the slowest cells. The
+# run ends with the timing experiment of the edge check (tools/edge_alternate.sh, 12 minutes on the
+# paper's machine), which needs the machine to itself.
 set -e
 START=$(date +%s)
 T=${1:-32}
@@ -30,7 +33,7 @@ run() {
     $B "$@" >> "$f" || echo "bench_protocol $* exited with an error" | tee -a "$f"
   fi
 }
-rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt
+rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt $OUT/radii.txt $OUT/edge_alternate.txt
 
 # headline: d = 2, u = 32, delta = 32, N = M = 2^12 (the setting of the paper's Table 2). Defaults:
 # the LPN-based VOLE with noise weight 128, key groups of w = 16 bits (4 VOLE keys)
@@ -109,14 +112,24 @@ if [ $QUICK = 0 ]; then
   run 20 $OUT/grs23.txt 2 32 30 2700 1000000 $T 1
 fi
 
+# a radius per sender point (tools/radii.sh): the headline setting with one radius against all radii
+# 1..delta, a menu of radii, the extremes of the radius choice, clustered points and the semi-honest
+# variant; then all radii for other delta
+QUICK=$QUICK RESULTS=$OUT IN_RUN=1 sh tools/radii.sh
+
 # the slowest cells of the grid: one repetition each
 if [ $QUICK = 0 ]; then
   for dl in 16 32 64 128 256; do run 16 $OUT/zc_2e12.txt 4 32 $dl 2^12 2^12 1 1; done
   for dl in 16 32 64 128 256; do run 24 $OUT/zc_2e16.txt 3 32 $dl 2^16 2^16 1 1; done
 fi
 
+# the timing experiment (appendix "Timing" of the paper): both schedules of the edge check on uniform
+# and clustered points, in ten rounds of four processes on one pinned core; it comes last, so that
+# nothing else runs meanwhile
+QUICK=$QUICK RESULTS=$OUT IN_RUN=1 sh tools/edge_alternate.sh || echo "the timing experiment exited with an error" | tee -a $OUT/edge_alternate.txt
+
 python3 tools/summarize.py $OUT > $OUT/summary.md || true
-if grep -q -E "MISMATCH|exited with an error" $OUT/*.txt; then echo "ERROR: a benchmark reported a mismatch or an error; see $OUT/"; exit 1; fi
+if grep -q -E "MISMATCH|exited with an error|this run failed" $OUT/*.txt; then echo "ERROR: a benchmark reported a mismatch or an error; see $OUT/"; exit 1; fi
 MIN=$(( ($(date +%s) - START) / 60 ))
 echo "the run took $MIN minutes" > $OUT/runtime.txt
 echo "done in $MIN minutes: results in $OUT/ (tables in $OUT/summary.md)"

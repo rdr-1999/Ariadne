@@ -77,6 +77,58 @@ for name, kw, reps in configs:
     print(f"[honest] {name}: {ok}/{reps} sessions == brute force ({matches} matches total); "
           f"nodes/inst {prm.n_nodes}, classes {len(prm.classes)}, M' {prm.M_prime}, sizes {sizes}")
 
+# ------------------------------------------------------------------ radii: each sender point with its own radius from R
+def add_radii(prm, Q, rng):
+    return [q_ + (rng.choice(prm.radii),) for q_ in Q] if prm.var else Q
+
+for delta, Lam, R in ((5, None, range(0, 6)), (7, [0, 3], (2, 5, 6, 7))):
+    prm = Params(d=1, u=8, delta=delta, N=1, M=1, Lam=Lam, beta=1, lam_link=1, radii=list(R))
+    worst = 0
+    for r in prm.radii:
+        for qv in range(1 << 8):
+            C = set(min_cover(max(0, qv - r), min(255, qv + r), prm.Lam))
+            worst = max(worst, len(C))
+            for w in range(1 << 8):
+                path = {(l, w >> l) for l in prm.Lam}
+                assert len(C & path) == (1 if abs(w - qv) <= r else 0)
+    assert worst == prm.f_max, (delta, Lam, R, worst, prm.f_max)
+    print(f"[radii] delta={delta} Lam={prm.Lam} R={prm.radii}: unique match for every radius; max cover {worst} = f_max")
+
+for name, kw, reps in (("d=2 u=10 delta=5 R=1..5", dict(d=2, u=10, delta=5, N=6, M=6, beta=3, lam_link=8, radii=list(range(1, 6))), 4),
+                       ("d=2 u=10 delta=5 R=1..5 semi-honest", dict(d=2, u=10, delta=5, N=6, M=6, beta=3, full=False, radii=list(range(1, 6))), 3),
+                       ("d=2 u=9 delta=6 Lam={0,1,3} R={1,3,6}", dict(d=2, u=9, delta=6, N=6, M=5, Lam=[0, 1, 3], beta=4, lam_link=4, radii=[1, 3, 6]), 3)):
+    prm = Params(**kw)
+    matches = 0
+    for r_ in range(reps):
+        rng = random.Random(300 + r_)
+        W, Q = gen_sets(prm, rng)
+        Q = add_radii(prm, Q, rng)
+        extra = []                                 # at exactly a sender point's radius, and one past it
+        for qr in Q[:2]:
+            q_, rad = prm.split(qr)
+            if q_[0] + rad + 1 < (1 << prm.u):
+                extra += [(q_[0] + rad,) + q_[1:], (q_[0] + rad + 1,) + q_[1:]]
+        W = list(dict.fromkeys(extra + W))[:prm.N]
+        out, sizes = run(prm, W, Q, seed=400 + r_)
+        truth = brute_force(prm, W, Q)
+        assert out == truth, (name, r_, out, truth)
+        matches += len(truth)
+    print(f"[radii] {name}: {reps}/{reps} sessions == brute force ({matches} matches); f_max {prm.f_max}, M' {prm.M_prime}")
+
+prmR = Params(d=2, u=10, delta=5, N=6, M=6, beta=3, lam_link=8, radii=[1, 2, 4, 5])
+rng = random.Random(7)
+W, Q = gen_sets(prmR, rng)
+Q = add_radii(prmR, Q, rng)
+w0 = W[0]
+sgn = 1 if w0[0] + 6 <= 1023 else -1
+e1, e2, e3, e4 = [(w0[0] + sgn * dx, w0[1], r) for dx, r in ((2, 2), (3, 2), (3, 3), (6, 6))]
+out, _ = run(prmR, W, Q[:-1], seed=1, s_tamper={"extra_entries": [((0, 0), w0, e) for e in (e1, e2, e3, e4)]})
+truth = brute_force(prmR, W, Q[:-1])
+assert not isinstance(out, tuple), out
+assert (0, e1) in out and all((0, e) not in out for e in (e2, e3, e4)) and out - {(0, e1)} == truth
+print("[attack] S (R={1,2,4,5}): entries on w0's cell: in-radius point output (allowed by F); "
+      "point outside its radius, radius 3 and radius 6 ignored, no abort")
+
 # ------------------------------------------------------------------ attacks (corrupt sender / receiver)
 base = dict(d=2, u=10, delta=3, N=6, M=6, beta=3, lam_link=8)
 prm = Params(**base)

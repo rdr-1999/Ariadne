@@ -34,7 +34,7 @@ qpt = (500, 37)
 cov = [min_cover(max(0, x - 3), min(1023, x + 3), prm.Lam) for x in qpt]
 cell = (cov[0][0], cov[1][0])
 lv, pf = tuple(l for l, v in cell), tuple(v for l, v in cell)
-o = H("tab", sid + prm.enc_P(lv, pf) + enc(F(lv, pf)) + i2b(1, 4), prm.TAU + prm.pay)
+o = H("tab", sid + prm.enc_P(lv, pf) + enc(F(lv, pf)) + i2b(1, 4), prm.TAU + prm.pl)
 V["table_entry"] = dict(q=qpt, cell_levels=lv, cell_prefixes=pf, j=1,
                         entry=(o[:16] + xor(prm.enc_q(qpt), o[16:])).hex())
 # U / Y for one instance and the first fine node below the top (node id d*n_c)

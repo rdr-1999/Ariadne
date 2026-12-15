@@ -97,6 +97,95 @@ int main(int argc, char** argv) {
     }
     printf("[table] earlier table build (table=fast): %d/6 sessions == brute force\n", ok);
   }
+  // radii: every sender point with its own radius from a public set R (Params::var)
+  {
+    // the covers of every allowed radius: a pair meets in exactly one cell iff it is within that radius,
+    // and the largest cover over R and all positions (clipped ones too) is f_max
+    struct Cr { uint64_t delta; std::vector<int> Lam; std::vector<uint64_t> R; };
+    for (auto cf : std::vector<Cr>{{5, {}, {0, 1, 2, 3, 4, 5}}, {6, {0, 1, 3}, {1, 3, 6}}, {7, {0, 3}, {2, 5, 6, 7}}, {9, {0, 2, 3}, {1, 2, 3, 4, 5, 6, 7, 8, 9}}}) {
+      Params prm(1, 8, cf.delta, 1, 1, cf.Lam, 1, 1, true, 1, cf.R);
+      size_t worst = 0; long checked = 0;
+      for (uint64_t r : prm.radii)
+        for (uint64_t qv = 0; qv < 256; qv++) {
+          auto cv = prm.covers(&qv, r);
+          worst = std::max(worst, cv[0].size());
+          for (uint64_t w = 0; w < 256; w++) {
+            int hits = 0;
+            for (auto& c : cv[0]) for (int l : prm.Lam) if (c.level == l && c.prefix == (w >> l)) hits++;
+            uint64_t dist = w > qv ? w - qv : qv - w;
+            CHECK(hits == (dist <= r ? 1 : 0)); checked++;
+          }
+        }
+      CHECK((int)worst == prm.f_max);
+      printf("[radii] delta=%llu m=%d R={%s}: unique match for every radius and all (q,w) in [0,256)^2; max cover %zu = f_max %d\n",
+             (unsigned long long)cf.delta, prm.m, prm.radii_str().c_str(), worst, prm.f_max);
+    }
+    // f_max over R at the headline setting: all radii need 9 cells per side, the menu {8, 16, 32} 7, as one radius
+    { std::vector<uint64_t> all; for (uint64_t r = 1; r <= 32; r++) all.push_back(r);
+      Params a(2, 32, 32, 64, 64, {0, 1, 2, 3, 4, 5}, 0, -1, true, 16, all), b(2, 32, 32, 64, 64, {0, 1, 2, 3, 4, 5}, 0, -1, true, 16, {8, 16, 32}),
+             c(2, 32, 32, 64, 64, {0, 1, 2, 3, 4, 5}, 0, -1, true, 16);
+      CHECK(a.f_max == 9 && b.f_max == 7 && c.f_max == 7 && a.rb == 1 && b.rb == 1 && c.rb == 0 && worst_radius(a) == 30);
+      printf("[radii] d=2 delta=32 Lam={0..5}: f_max %d for R={1-32} (worst radius %llu), %d for R={8,16,32}, %d for R={32}\n",
+             a.f_max, (unsigned long long)worst_radius(a), b.f_max, c.f_max); }
+    // honest sessions; the receiver's points include, for some sender points, one at exactly the
+    // point's radius and one just past it
+    auto var_sets = [](const Params& prm, uint64_t seed, std::vector<Pt>& W, std::vector<Pt>& Q) {
+      std::vector<Pt> W0; gen_sets(prm, seed, W0, Q); add_radii(prm, seed, Q);
+      Prg rng(seed + 17); const uint64_t U = prm.umax();
+      std::set<Pt> Ws;
+      for (size_t k = 0; k < Q.size() && (long)Ws.size() + 2 <= prm.N / 2 + 1; k++) {
+        const Pt& q = Q[k]; uint64_t r = q[prm.d];
+        if (q[0] > U - r - 1) continue;
+        Pt a(q.begin(), q.begin() + prm.d), b = a; a[0] = q[0] + r; b[0] = q[0] + r + 1;
+        Ws.insert(a); Ws.insert(b);
+      }
+      for (auto& w : W0) { if ((long)Ws.size() >= prm.N) break; Ws.insert(w); }
+      while ((long)Ws.size() < prm.N) { Pt w(prm.d); for (auto& x : w) x = prm.u == 64 ? rng.u64() : rng.u64() & U; Ws.insert(w); }
+      W.assign(Ws.begin(), Ws.end());
+    };
+    auto range = [](uint64_t a, uint64_t b) { std::vector<uint64_t> v; for (uint64_t r = a; r <= b; r++) v.push_back(r); return v; };
+    struct Cv { const char* name; int d, u; uint64_t delta; long N, M; std::vector<int> Lam; int beta, lam; bool full; std::vector<uint64_t> R; bool tfix; int reps; };
+    std::vector<Cv> vc = {
+        {"d=2 u=10 delta=5 R={1-5}", 2, 10, 5, 6, 6, {}, 3, 8, true, range(1, 5), true, 10},
+        {"d=2 u=9 delta=6 Lam={0,1,3} R={1,3,6}", 2, 9, 6, 6, 5, {0, 1, 3}, 4, 4, true, {1, 3, 6}, true, 6},
+        {"d=3 u=6 delta=3 R={0-3}", 3, 6, 3, 6, 4, {}, 2, 4, true, range(0, 3), true, 6},
+        {"d=2 u=10 delta=5 R={1-5} semi-honest", 2, 10, 5, 6, 6, {}, 3, -1, false, range(1, 5), true, 8},
+        {"d=2 u=10 delta=5 R={1-5} table=fast", 2, 10, 5, 6, 6, {}, 3, 8, true, range(1, 5), false, 6},
+        {"d=2 u=32 delta=32 Lam={0..5} R={1-32} N=M=64", 2, 32, 32, 64, 64, {0, 1, 2, 3, 4, 5}, 0, -1, true, range(1, 32), true, 2},
+        {"d=1 u=20 delta=100 Lam={0,3,6} R={10,50,100}", 1, 20, 100, 40, 40, {0, 3, 6}, 0, -1, true, {10, 50, 100}, true, 2},
+    };
+    for (auto& c : vc) {
+      Params prm(c.d, c.u, c.delta, c.N, c.M, c.Lam, c.beta, c.lam, c.full, 1, c.R); prm.table_fixed = c.tfix;
+      int ok = 0; size_t matches = 0, boundary = 0; SessionResult last;
+      for (int r = 0; r < c.reps; r++) {
+        std::vector<Pt> W, Q; var_sets(prm, 300 + r, W, Q);
+        SessionResult res = run_session(prm, W, Q, 400 + r, threads);
+        auto truth = brute_force(prm, W, Q);
+        if (res.aborted) printf("  unexpected abort: %s\n", res.abort_msg.c_str());
+        CHECK(!res.aborted && res.out == truth);
+        if (!res.aborted && res.out == truth) ok++;
+        for (auto& o : truth) { CHECK(o.second.size() == (size_t)prm.d + 1); if (linf(W[o.first].data(), o.second.data(), prm.d) == o.second[prm.d]) boundary++; }
+        matches += truth.size(); last = res;
+      }
+      printf("[radii] %s: %d/%d sessions == brute force (%zu matches, %zu at exactly the radius); f_max %d, M' %ld, M5 %zu B\n", c.name, ok, c.reps, matches, boundary,
+             prm.f_max, prm.M_prime, last.size[prm.full ? 5 : 3]);
+    }
+    // a cheating sender's entries on w0's cell: a point within its claimed radius is output (allowed by F);
+    // a point outside its claimed radius, a radius outside R and a radius above delta are not, and do not abort
+    Params ap(2, 10, 5, 6, 6, {}, 3, 8, true, 1, {1, 2, 4, 5});
+    std::vector<Pt> W, Q; var_sets(ap, 7, W, Q);
+    std::vector<Pt> Qm(Q.begin(), Q.end() - 1);
+    Pt w0 = W[0];
+    auto at = [&](uint64_t dx, uint64_t rad) { Pt p = w0; p[0] = w0[0] + 6 <= 1023 ? w0[0] + dx : w0[0] - dx; p.push_back(rad); return p; };
+    Pt e1 = at(2, 2), e2 = at(3, 2), e3 = at(3, 3), e4 = at(6, 6);
+    SenderTamper t;
+    for (auto& e : {e1, e2, e3, e4}) t.extra_entries.push_back({{0, 0}, {w0[0], w0[1]}, e, 0});
+    SessionResult r = run_session(ap, W, Qm, 1, threads, t);
+    auto truth = brute_force(ap, W, Qm);
+    CHECK(!r.aborted && r.out.count({0, e1}) && !r.out.count({0, e2}) && !r.out.count({0, e3}) && !r.out.count({0, e4}));
+    auto rest = r.out; rest.erase({0, e1}); CHECK(rest == truth);
+    printf("[attack] S (R={1,2,4,5}): entries on w0's cell: in-radius point output (allowed by F); point outside its radius, radius 3 and radius 6 ignored, no abort\n");
+  }
   // attacks (corrupt sender / receiver)
   Params prm(2, 10, 3, 6, 6, {}, 3, 8);
   std::vector<Pt> W, Q; gen_sets(prm, 7, W, Q);
@@ -134,7 +223,7 @@ int main(int argc, char** argv) {
     Prg rng(5); Sender snd(p2, Qs, rng, 1); snd.sid.assign(32, 0);
     VoleS v; v.Delta.assign(p2.n_pos, fe_u64<ModPP>(7)); v.K.assign((size_t)p2.n_inst * p2.n_pos, fe_u64<ModPP>(1));
     snd.keygen(v);
-    Bytes L = snd.table(); size_t EL = Params::TAU + p2.pay;
+    Bytes L = snd.table(); size_t EL = Params::TAU + p2.pl();
     std::set<std::string> tags; for (long n = 0; n < p2.M_prime; n++) tags.insert(std::string((const char*)&L[n * EL], Params::TAU));
     CHECK(shared > 0 && (long)tags.size() == p2.M_prime);
     printf("[leak fix] %zu cells shared by two sender points; all %ld table tags distinct\n", shared, p2.M_prime);

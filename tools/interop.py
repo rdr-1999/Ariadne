@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run the C++ parties against the reference model's parties (tools/ref/mfpsi_ref.py):
 C++ sender vs Python receiver and Python sender vs C++ receiver, on several parameter sets.
-Every session must complete and output exactly the pairs within distance delta.
+Every session must complete and output exactly the pairs within distance delta (or within each sender
+point's own radius, when the radii vary).
 Usage: python3 tools/interop.py [build/party]   (needs gmpy2, like the reference model)"""
 import os, random, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ref"))
@@ -14,15 +15,20 @@ def gen_sets(prm, rng):
     Q = {tuple([0] * prm.d), tuple([U - 1] * prm.d)}
     while len(Q) < prm.M: Q.add(tuple(rng.randrange(U) for _ in range(prm.d)))
     Q = sorted(Q)
+    if prm.var:                                    # a radius per sender point; plant within it
+        Q = [q_ + (rng.choice(prm.radii),) for q_ in Q]
     W = set()
     for qv in rng.sample(Q, min(len(Q), max(1, prm.N // 2))):
-        W.add(tuple(min(U - 1, max(0, x + rng.randint(-prm.delta, prm.delta))) for x in qv))
+        r = qv[prm.d] if prm.var else prm.delta
+        W.add(tuple(min(U - 1, max(0, x + rng.randint(-r, r))) for x in qv[:prm.d]))
     while len(W) < prm.N: W.add(tuple(rng.randrange(U) for _ in range(prm.d)))
     return sorted(W)[:prm.N], Q
 
 def config(prm, sid, role, pts, vals):
-    lines = ["%d %d %d %d %d %d %d %d %d %s" % (prm.d, prm.u, prm.delta, prm.N, prm.M, int(prm.full), prm.beta, prm.lam_link,
-                                              len(prm.Lam), " ".join(map(str, prm.Lam))), sid.hex(), role, str(len(pts))]
+    R = prm.radii if prm.var else []
+    lines = ["%d %d %d %d %d %d %d %d %d %s %d %s" % (prm.d, prm.u, prm.delta, prm.N, prm.M, int(prm.full), prm.beta, prm.lam_link,
+                                                    len(prm.Lam), " ".join(map(str, prm.Lam)), len(R), " ".join(map(str, R))),
+             sid.hex(), role, str(len(pts))]
     lines += [" ".join(map(str, p)) for p in pts]
     lines += [i2b(v, 32).hex() for v in vals]
     return "\n".join(lines) + "\n"
@@ -73,7 +79,11 @@ def run_pair(prm, seed, cpp_role):
 cfgs = [dict(d=2, u=10, delta=3, N=6, M=6, beta=3, lam_link=8), dict(d=2, u=10, delta=5, N=5, M=5, Lam=[0, 2], beta=2, lam_link=6),
         dict(d=3, u=6, delta=2, N=4, M=4, beta=2, lam_link=4), dict(d=2, u=10, delta=3, N=6, M=6, beta=3, full=False),
         dict(d=2, u=16, delta=9, N=5, M=7, Lam=[0, 2, 3], lam_link=5), dict(d=1, u=20, delta=40, N=6, M=6, Lam=[0, 3, 6], lam_link=4),
-        dict(d=2, u=10, delta=3, N=6, M=6, beta=3, lam_link=8, w=4), dict(d=2, u=16, delta=9, N=5, M=7, Lam=[0, 2, 3], lam_link=5, w=16)]
+        dict(d=2, u=10, delta=3, N=6, M=6, beta=3, lam_link=8, w=4), dict(d=2, u=16, delta=9, N=5, M=7, Lam=[0, 2, 3], lam_link=5, w=16),
+        # a radius per sender point
+        dict(d=2, u=10, delta=5, N=6, M=6, beta=3, lam_link=8, radii=[1, 2, 3, 4, 5]),
+        dict(d=2, u=16, delta=9, N=5, M=7, Lam=[0, 2, 3], lam_link=5, radii=[2, 5, 9]),
+        dict(d=2, u=10, delta=5, N=6, M=6, beta=3, full=False, radii=[1, 3, 5])]
 ok = tot = 0
 for i, kw in enumerate(cfgs):
     prm = Params(**kw)

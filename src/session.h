@@ -68,4 +68,21 @@ inline void gen_sets(const Params& prm, uint64_t seed, std::vector<Pt>& W, std::
   while ((long)Ws.size() < prm.N) { Pt w(prm.d); for (auto& x : w) x = rnd(); Ws.insert(w); }
   W.assign(Ws.begin(), Ws.end()); W.resize(prm.N);
 }
+
+// the allowed radius whose worst-case cover is the largest (the largest such radius on ties)
+inline uint64_t worst_radius(const Params& prm) {
+  uint64_t best = prm.radii.back(); int bf = -1;
+  for (uint64_t r : prm.radii) { int f = f_max_of(r, prm.Lam, prm.L_top); if (f >= bf) { bf = f; best = r; } }
+  return best;
+}
+// With several allowed radii (Params::var), append a radius to every sender point: drawn uniformly
+// from R (choice "uniform"), or the same for every point: the smallest ("min"), the largest ("max")
+// or the one with the largest worst-case cover ("worst"). Without, the points stay as they are.
+inline void add_radii(const Params& prm, uint64_t seed, std::vector<Pt>& Q, const std::string& choice = "uniform") {
+  if (!prm.var) return;
+  Prg rng(seed ^ 0x5241444949ULL);
+  uint64_t fixed = choice == "min" ? prm.radii.front() : choice == "max" ? prm.radii.back() : choice == "worst" ? worst_radius(prm) : 0;
+  if (choice != "uniform" && choice != "min" && choice != "max" && choice != "worst") throw std::invalid_argument("rchoice must be uniform, min, max or worst");
+  for (auto& q : Q) q.push_back(choice == "uniform" ? prm.radii[rng.u64() % prm.radii.size()] : fixed);
+}
 }  // namespace ari

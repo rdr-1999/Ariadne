@@ -1,5 +1,6 @@
 // One Ariadne party talking to the reference model over stdin/stdout (tools/interop.py): proves
-// that the C++ messages are byte-compatible with spec v1.1. Messages are hex lines.
+// that the C++ messages are byte-compatible with spec v1.1. Messages are hex lines. The config's first
+// line ends with the allowed radii (their number, then the radii; 0 for one radius, delta).
 #include <iostream>
 #include <sstream>
 #include "../src/session.h"
@@ -19,10 +20,11 @@ int main(int argc, char** argv) {
   int d = std::stoi(tok()), u = std::stoi(tok()); uint64_t delta = std::stoull(tok()); long N = std::stol(tok()), M = std::stol(tok());
   bool full = std::stoi(tok()); int beta = std::stoi(tok()), lam = std::stoi(tok()), nl = std::stoi(tok());
   std::vector<int> Lam; for (int i = 0; i < nl; i++) Lam.push_back(std::stoi(tok()));
-  Params prm(d, u, delta, N, M, Lam, beta, lam, full);
+  int nr = std::stoi(tok()); std::vector<uint64_t> R; for (int i = 0; i < nr; i++) R.push_back(std::stoull(tok()));  // allowed radii (0: just delta)
+  Params prm(d, u, delta, N, M, Lam, beta, lam, full, 1, R);
   Bytes sid = unhex(tok());
   std::string role = tok();
-  long np = std::stol(tok()); std::vector<Pt> pts(np, Pt(d));
+  long np = std::stol(tok()); std::vector<Pt> pts(np, Pt(d + (role == "S" && prm.var ? 1 : 0)));  // a sender point carries its radius when the radii vary
   for (auto& p : pts) for (auto& x : p) x = std::stoull(tok());
   size_t nv = (size_t)prm.n_inst * prm.n_pos;
   Prg rng;

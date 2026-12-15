@@ -205,7 +205,7 @@ def min_cover(a, b, Lam):
 
 def f_max_of(delta, Lam, L_top):
     best = max(len(min_cover(a, a + 2 * delta, Lam)) for a in range(1 << (L_top + 2)))
-    best = max(best, max(len(min_cover(0, x, Lam)) for x in range(delta, 2 * delta)))
+    best = max(best, max((len(min_cover(0, x, Lam)) for x in range(delta, 2 * delta)), default=0))
     return best
 
 
@@ -214,11 +214,17 @@ class Params:
     RHO, FIS_B, FIS_T = 16, 8, 13                  # Fischlin: repetitions, zero bits, challenge bits
     TAU, HC = 16, 16                               # tag bytes, edge-hash bytes
 
-    def __init__(self, d, u, delta, N, M, Lam=None, beta=None, lam_link=None, full=True, w=1):
+    def __init__(self, d, u, delta, N, M, Lam=None, beta=None, lam_link=None, full=True, w=1, radii=None):
         assert 1 <= w <= u
         self.w = w                                 # key groups of w bits: Delta_t = 2^(t0 mod w) Delta_g
         assert d >= 1 and 1 <= u <= 64 and delta >= 1 and 2 * delta + 1 < (1 << u) and N >= 1 and M >= 1
         self.d, self.u, self.delta, self.N, self.M, self.full = d, u, delta, N, M, full
+        # allowed radii R (delta = max R). With one radius a sender point is q; with several (var) it is
+        # q + (r,), its table entries carry r after q, and the receiver outputs q + (r,)
+        self.radii = sorted(set(radii)) if radii else [delta]
+        assert self.radii[-1] == delta and self.radii[0] >= 0 and len(self.radii) <= 65535
+        self.var = len(self.radii) > 1
+        self.rb = (delta.bit_length() + 7) // 8 if self.var else 0
         self.L_top = (2 * delta + 1).bit_length() - 1
         Lam = sorted(set(range(self.L_top + 1) if Lam is None else Lam))
         assert Lam[0] == 0 and Lam[-1] <= self.L_top
@@ -271,9 +277,10 @@ class Params:
         self.class_index = {c: i for i, c in enumerate(self.classes)}
         self.dleq = [(j, k, l, bb) for j in range(d) for k, (st, w) in enumerate(self.segs)
                      for l in range(1, w) for bb in (0, 1)] if full else []
-        self.f_max = f_max_of(delta, Lam, self.L_top)
+        self.f_max = max(f_max_of(r, Lam, self.L_top) for r in self.radii)   # the largest cover over R
         self.M_prime = M * self.f_max ** d
         self.pay = ceil(d * u / 8)
+        self.pl = self.pay + self.rb               # payload of a table entry: q, then r when var
         self.ub = ceil(u / 8)
         self.n_inst = N + self.lam_link + 1        # real | sacrificed | bit-check mask
 
@@ -284,10 +291,17 @@ class Params:
         st, w = self.segs[k]
         return (x >> (self.u - st - w)) & ((1 << w) - 1)
 
-    def enc(self):                                 # spec v1.2: w is appended when it is not 1
+    def enc(self):                                 # spec v1.2: w is appended when it is not 1; v1.3: then R when var
         return (b"MFPSI-v1" + bytes([self.d, self.u]) + i2b(self.delta, 8) + i2b(self.N, 4) + i2b(self.M, 4)
                 + bytes([self.m]) + bytes(self.Lam) + bytes([self.beta, self.lam_link, int(self.full)])
-                + (bytes([self.w]) if self.w != 1 else b""))
+                + (bytes([self.w]) if self.w != 1 else b"")
+                + (b"R" + i2b(len(self.radii), 2) + b"".join(i2b(r, 8) for r in self.radii) if self.var else b""))
+
+    def split(self, qr):                           # a sender point -> (q, r)
+        return (tuple(qr[:self.d]), qr[self.d]) if self.var else (tuple(qr), self.delta)
+
+    def enc_payload(self, pt, r):
+        return self.enc_q(pt) + (i2b(r, self.rb) if self.var else b"")
 
     def group_of(self, t):
         gpc = (self.u + self.w - 1) // self.w
@@ -545,29 +559,30 @@ class Sender:
 
     def table(self):                               # S10 table L
         prm = self.prm
-        cells = defaultdict(list)                  # cell -> sender points whose cover contains it
-        for qpt in self.Q:
-            covers = [min_cover(max(0, qpt[j] - prm.delta), min((1 << prm.u) - 1, qpt[j] + prm.delta), prm.Lam)
+        cells = defaultdict(list)                  # cell -> payloads (q, then r when var) whose cover contains it
+        for qr in self.Q:
+            qpt, r = prm.split(qr)
+            covers = [min_cover(max(0, qpt[j] - r), min((1 << prm.u) - 1, qpt[j] + r), prm.Lam)
                       for j in range(prm.d)]
             for cell in itertools.product(*covers):
-                cells[(tuple(l for l, v in cell), tuple(v for l, v in cell))].append(qpt)
+                cells[(tuple(l for l, v in cell), tuple(v for l, v in cell))].append(prm.enc_payload(qpt, r))
         for key in cells:
-            cells[key].sort(key=prm.enc_q)
+            cells[key].sort()
         for (levels, prefs, fake_q) in self.tamper.get("extra_entries", []):
-            cells[(levels, prefs)].append(fake_q)  # cheating sender: extra payloads on a cell
+            cells[(levels, prefs)].append(prm.enc_payload(*prm.split(fake_q)))  # cheating sender: extra payloads
         ents = []
         for (levels, prefs, fake_q, jdx) in self.tamper.get("orphan_entries", []):   # entry after a gap in j
             o = H("tab", self.sid + prm.enc_P(levels, prefs) + enc(self.F(levels, prefs)) + i2b(jdx, 4),
-                  prm.TAU + prm.pay)
-            ents.append(o[:prm.TAU] + xor(prm.enc_q(fake_q), o[prm.TAU:]))
-        for (levels, prefs), qs in cells.items():
+                  prm.TAU + prm.pl)
+            ents.append(o[:prm.TAU] + xor(prm.enc_payload(*prm.split(fake_q)), o[prm.TAU:]))
+        for (levels, prefs), pls in cells.items():
             Fb = enc(self.F(levels, prefs))
-            for jdx, qpt in enumerate(qs, start=1):
-                o = H("tab", self.sid + prm.enc_P(levels, prefs) + Fb + i2b(jdx, 4), prm.TAU + prm.pay)
-                ents.append(o[:prm.TAU] + xor(prm.enc_q(qpt), o[prm.TAU:]))
+            for jdx, pld in enumerate(pls, start=1):
+                o = H("tab", self.sid + prm.enc_P(levels, prefs) + Fb + i2b(jdx, 4), prm.TAU + prm.pl)
+                ents.append(o[:prm.TAU] + xor(pld, o[prm.TAU:]))
         assert len(ents) <= prm.M_prime
         while len(ents) < prm.M_prime:
-            ents.append(bytes(self.rng.getrandbits(8) for _ in range(prm.TAU + prm.pay)))
+            ents.append(bytes(self.rng.getrandbits(8) for _ in range(prm.TAU + prm.pl)))
         ents.sort()
         return b"".join(ents)
 
@@ -708,7 +723,7 @@ class Receiver:
                 Yi.append(mul(U[i][nid], a))
             self.Y.append(Yi)
         if not prm.full:
-            self.L = rd.take(prm.M_prime * (prm.TAU + prm.pay))
+            self.L = rd.take(prm.M_prime * (prm.TAU + prm.pl))
             rd.done()
             return None
         rd.done()
@@ -758,12 +773,12 @@ class Receiver:
             parts = [prm.enc_c(c) + enc(B) + enc_hash(X) for c, B, X in zip(prm.classes, self.Bs, self.Xs)]
             if h != H("edge", self.sid + b"".join(parts), prm.HC):
                 raise Abort("receiver: edge check failed")
-            L = rd.take(prm.M_prime * (prm.TAU + prm.pay))
+            L = rd.take(prm.M_prime * (prm.TAU + prm.pl))
             rd.done()
         else:
             L = self.L
         tab = defaultdict(list)
-        E_len = prm.TAU + prm.pay
+        E_len = prm.TAU + prm.pl
         for n in range(prm.M_prime):
             e = L[n * E_len:(n + 1) * E_len]
             tab[e[:prm.TAU]].append(e[prm.TAU:])
@@ -780,9 +795,13 @@ class Receiver:
                     if not cts:
                         break
                     for ct in cts:
-                        qpt = prm.dec_q(b2i(xor(ct, o[prm.TAU:])))
-                        if qpt is not None and max(abs(a - b) for a, b in zip(w, qpt)) <= prm.delta:
-                            out.add((i, qpt))
+                        pld = xor(ct, o[prm.TAU:])
+                        qpt = prm.dec_q(b2i(pld[:prm.pay]))
+                        r = b2i(pld[prm.pay:]) if prm.var else prm.delta
+                        if qpt is None or r not in prm.radii:      # a radius outside R is no match
+                            continue
+                        if max(abs(a - b) for a, b in zip(w, qpt)) <= r:
+                            out.add((i, qpt + (r,) if prm.var else qpt))
                     jdx += 1
         return out
 
@@ -813,5 +832,5 @@ def run(prm, Wset, Qset, seed=1, s_tamper=None, r_tamper=None, Delta=None):
 
 
 def brute_force(prm, Wset, Qset):
-    return {(i, q_) for i, w in enumerate(Wset) for q_ in Qset
-            if max(abs(a - b) for a, b in zip(w, q_)) <= prm.delta}
+    return {(i, tuple(q_)) for i, w in enumerate(Wset) for q_ in Qset
+            if max(abs(a - b) for a, b in zip(w, prm.split(q_)[0])) <= prm.split(q_)[1]}

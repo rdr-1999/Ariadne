@@ -4,7 +4,7 @@
 // positions), the parties make a random VOLE of length n_g = n_inst * |g| with field inputs r: the
 // receiver holds (r, M), the sender (Delta_g, K), with M = K + r Delta_g. The receiver then
 // derandomizes to its real inputs with one F_p' element per correlation, c = x - r, and the
-// sender sets K <- K - c Delta_g; the mask instance keeps x = r. Both scale by 2^{e_t}.
+// sender sets K <- K - c Delta_t; the mask instance keeps x = r. Both scale by 2^{e_t}.
 //
 // The random VOLE follows Wolverine (Weng et al., S&P 2021) with an expand-accumulate code
 // (Boyle et al., CRYPTO 2022) for the expansion:
@@ -12,30 +12,39 @@
 //     whose leaves the receiver learns except at its noise position, through OTs;
 //   - base correlations for the noise values from COPEe (Keller et al., CCS 2016): the sender's
 //     choice bits in 252 base OTs per group are the bits of Delta_g, so the key is fixed for every
-//     correlation by construction;
-//   - a consistency check over all leaves with an extra base correlation, then compression of the
-//     length-(t 2^h) vectors to n_g outputs: outputs = B * (prefix sums), B sparse with random
-//     coefficients, code length t 2^h >= 4 n_g.
+//     correlation by construction; two more base correlations mask the two checks below;
+//   - the sender checks a random combination of the COPEe correlations (a MAC check), and the
+//     receiver checks the GGM trees with the consistency check of Wolverine over all leaves;
+//   - compression of the length-(t 2^h) vectors to n_g outputs: outputs = B * (prefix sums), B
+//     sparse with random coefficients, code length t 2^h >= 4 n_g.
 //
-// Messages (V3 rides with M1, V4 with M2 and V5 with M3, so a session keeps the 7 flights of the paper):
+// Messages: the realization runs before the protocol, so a session has eleven flights,
+// V1 | V2 | V3 | V4 | V5 | V6 | M1 | M2 | M3 | M4 | M5:
 //   V1, S -> R: Masny-Rindal OT-receiver messages for 128 + 252 n_groups base OTs: the IKNP key s,
 //               then the bits of each Delta_g.
-//   V2, R -> S: the base-OT sender message; COPEe corrections for t + 1 base correlations per
-//               group (the noise values and a check mask); the IKNP matrix and KOS check for the
-//               GGM OTs, whose choice bits are the complements of the noise positions' bits; the
-//               derandomization c of every real and sacrificed instance.
+//   V2, R -> S: the base-OT sender message; COPEe corrections for t + 2 base correlations per
+//               group (the noise values and the two check masks); the IKNP matrix and KOS check for
+//               the GGM OTs, whose choice bits are the complements of the noise positions' bits.
 //   V3, S -> R: for every GGM level the two masked level sums; for every tree d = K_beta - sum of
 //               its leaves.
-//   V4, R -> S: per group x' = x* - y* and H(V_R); the sender aborts unless H(V_S) equals it.
-//   V5, S -> R: per group H'(V_S) under a second label (rides with M3); the receiver aborts unless
-//               it equals H'(V_R), before it sends M4. A deviating sender passes only if it can
-//               compute V_R, which needs the noise positions of every tree it deviated on.
+//   V4, R -> S: per group x' = x* - y* and the COPEe check (y, M) on a random combination of the
+//               base correlations. The sender aborts unless M = K + y Delta_g.
+//   V5, S -> R: per group H(V_S); the receiver aborts unless it equals H(V_R). A deviating sender
+//               passes only if it can compute V_R, which needs the noise positions of every tree it
+//               deviated on.
+//   V6, R -> S: the derandomization c of every real and sacrificed instance, after the receiver's check.
 //
-// What a malicious party can do (README, "The VOLE"): a sender can make the receiver's leaves
-// wrong depending on a bit of a noise position (selective failure on the LPN noise, as in
-// Wolverine and Ferret); the receiver's inputs enter only through c, masked by the LPN outputs.
-// A receiver can send inconsistent COPEe corrections, which the check catches unless it guesses
-// the bits of Delta_g involved (s bits with probability 2^-s; using a key needs all of it).
+// Why this order (README, "The VOLE"; Appendix D of the paper): before its check, the receiver sends
+// nothing computed from its leaves, MACs, LPN outputs or inputs (x' is masked by y*, and the COPEe check
+// uses base correlations only). A deviating sender therefore fixes its guess, its reply in V5, without
+// information on the noise, and learns only whether the guess holds: the static leakage on the LPN noise
+// of Wolverine and Ferret. Everything the receiver sends afterwards (V6, then M2 with the openings of the
+// sacrificed instances) comes from checked correlations, and c is masked by the LPN outputs. Sending
+// V5 with M1 and V6 with M2 would save two flights, but M1 needs the sacrificed instances' corrections,
+// so the sender's reply could then depend on them. The sender checks the COPEe correlations before it
+// sends V5, its first message that depends on Delta_g: a receiver that sends inconsistent COPEe
+// corrections passes only if it guesses the bits of Delta_g involved (s bits with probability 2^-s;
+// using a key needs all of it).
 #pragma once
 #include <array>
 #include "protocol.h"
@@ -121,7 +130,7 @@ inline std::vector<LpnGroup> lpn_shape(const Params& prm, const LpnCfg& c) {
     int h = 1; while ((1L << h) < blk) h++;
     size_t len = (size_t)c.t * h * 32 + (size_t)c.t * 32;
     G[g] = {n, pg, h, blk, (long)c.t * blk, ot, u, off, len};
-    ot += (size_t)c.t * h; u += (size_t)(c.t + 1) * 252; off += len;
+    ot += (size_t)c.t * h; u += (size_t)(c.t + 2) * 252; off += len;
   }
   return G;
 }
@@ -230,13 +239,17 @@ inline Fpp chi_sum(const std::vector<Fpp>& z, const uint8_t seed[16], int thread
   Fpp s = fe_zero<ModPP>(); for (auto& p : part) add(s, s, p); return s;
 }
 inline Fpp chi_at(const uint8_t seed[16], size_t i) { Prg g(seed); g.seek(i); uint8_t b[16]; g.bytes(b, 16); return small_fe(b); }
+inline void copee_seed(uint8_t s[16], const Bytes& sidv, int g, const uint8_t* part, size_t len) { Hasher h("vole-copee"); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(part, len); h.get(s, 16); }
 inline void chk_hash(uint8_t out[16], const Bytes& sidv, int g, const Fpp& V, const char* label = "vole-eq") { uint8_t b[32]; to_bytes(b, V); Hasher h(label); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(b, 32); h.get(out, 16); }
 
 // ---------------------------------------------------------------- states
-struct LvoleTamper { long ggm_ot = -1; long d_tree = -1; long copee_u = -1; int xprime_g = -1; long kos_byte = -1; bool skip_check = false; };
+// deviations for the tests (tests/test_vole.cpp); skip_check makes the sender skip its COPEe check
+struct LvoleTamper { long ggm_ot = -1; long d_tree = -1; long copee_u = -1; int xprime_g = -1; int copee_chk_g = -1; long kos_byte = -1; bool skip_check = false; };
 struct LvoleS {
   Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam;
   uint8_t s[16]; std::vector<Sc> a; std::vector<Fpp> Dg;
+  std::vector<std::vector<Fpp>> Kb;  // per group: the t + 2 base keys (noise values, GGM check mask, COPEe check mask)
+  std::vector<std::array<uint8_t, 16>> rho;  // per group: the seed of the COPEe check's coefficients
   std::vector<Fpp> AS;  // per group: sum chi_i v_i - K*_g
   std::vector<Fpp> VS;  // per group: V_S, after V4
 };
@@ -244,10 +257,11 @@ struct LvoleR {
   Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam;
   std::vector<std::array<uint8_t, 16>> k0, k1;  // base-OT sender keys
   std::vector<uint8_t> x; std::vector<__m128i> t;  // IKNP
-  std::vector<std::vector<uint32_t>> alpha; std::vector<std::vector<Fpp>> beta, Mb;  // per group: noise, base MACs (t + 1: the last is the check mask)
+  std::vector<std::vector<uint32_t>> alpha; std::vector<std::vector<Fpp>> beta, Mb;  // per group: noise, base inputs and MACs (t + 2: the noise values, the GGM check mask y*, the COPEe check mask)
   std::vector<std::vector<Fpp>> r;  // per group: random inputs
   std::vector<Fpp> X;  // final inputs (mask instance: r)
   std::vector<Fpp> VR;  // per group: V_R
+  bool confirmed = false;  // set by lvole_confirm; the malicious schedule sends V6 (and M2) only afterwards
 };
 inline uint32_t base_ot_count(const Params& prm) { return 128u + 252u * (uint32_t)prm.n_groups(); }
 inline int base_choice(const LvoleS& S, uint32_t k) {
@@ -299,36 +313,36 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
     for (size_t k = lo; k < hi; k++) { ot_kdf(R.k0[k].data(), sidv, (uint32_t)k, 0, P[2 * (k - lo)]); ot_kdf(R.k1[k].data(), sidv, (uint32_t)k, 1, P[2 * (k - lo) + 1]); }
   }, 64);
   Writer w; w.point(A);
-  // noise and base inputs: per group t noise values and positions, and a check mask y*
-  const int t = cfg.t, ng = prm.n_groups();
+  // noise and base inputs: per group t noise values and positions, the GGM check mask y* and the COPEe check mask
+  const int t = cfg.t, ng = prm.n_groups(), tb = t + 2;
   R.alpha.assign(ng, {}); R.beta.assign(ng, {}); R.Mb.assign(ng, {}); R.r.assign(ng, {});
   for (int g = 0; g < ng; g++) {
-    R.alpha[g].resize(t); R.beta[g].resize(t + 1);
+    R.alpha[g].resize(t); R.beta[g].resize(tb);
     for (int k = 0; k < t; k++) { R.alpha[g][k] = (uint32_t)(rng.u64() % (uint64_t)R.G[g].B); R.beta[g][k] = rng.field<ModPP>(true); }
-    R.beta[g][t] = rng.field<ModPP>();
+    R.beta[g][t] = rng.field<ModPP>(); R.beta[g][t + 1] = rng.field<ModPP>();
   }
   // COPEe: u_{g,i,l} = T0 - T1 + y_l, with T_b = PRF(k_b of OT 128 + 252 g + i, l); M_l = -sum_i 2^i T0
-  std::vector<uint8_t> U((size_t)ng * (t + 1) * 252 * 32);
-  std::vector<Fpp> T0buf((size_t)ng * (t + 1) * 252);
+  std::vector<uint8_t> U((size_t)ng * tb * 252 * 32);
+  std::vector<Fpp> T0buf((size_t)ng * tb * 252);
   parallel_for((size_t)ng * 252, threads, [&](size_t lo, size_t hi) {
     for (size_t gi = lo; gi < hi; gi++) {
       const int g = (int)(gi / 252), i = (int)(gi % 252); const uint32_t k = 128 + (uint32_t)gi;
       Prg p0(R.k0[k].data()), p1(R.k1[k].data()); uint8_t b0[48], b1[48];
-      for (int l = 0; l <= t; l++) {
+      for (int l = 0; l < tb; l++) {
         p0.bytes(b0, 48); p1.bytes(b1, 48); Fpp T0, T1, uu; from_bytes48(T0, b0); from_bytes48(T1, b1);
         sub(uu, T0, T1); add(uu, uu, R.beta[g][l]);
-        if (R.tam.copee_u == (long)(gi * (t + 1) + l)) add(uu, uu, fe_u64<ModPP>(1));
-        const size_t idx = ((size_t)g * (t + 1) + l) * 252 + i;
+        if (R.tam.copee_u == (long)(gi * tb + l)) add(uu, uu, fe_u64<ModPP>(1));
+        const size_t idx = ((size_t)g * tb + l) * 252 + i;
         to_bytes(&U[idx * 32], uu); T0buf[idx] = T0;
       }
     }
   }, 4);
-  for (int g = 0; g < ng; g++) R.Mb[g].assign(t + 1, fe_zero<ModPP>());
-  parallel_for((size_t)ng * (t + 1), threads, [&](size_t lo, size_t hi) {
+  for (int g = 0; g < ng; g++) R.Mb[g].assign(tb, fe_zero<ModPP>());
+  parallel_for((size_t)ng * tb, threads, [&](size_t lo, size_t hi) {
     for (size_t gl = lo; gl < hi; gl++) {
       Fpp acc; set_zero(acc);
       for (int i = 251; i >= 0; i--) { dbl(acc, acc); add(acc, acc, T0buf[gl * 252 + i]); }
-      neg(R.Mb[gl / (t + 1)][gl % (t + 1)], acc);
+      neg(R.Mb[gl / tb][gl % tb], acc);
     }
   }, 16);
   w.put(U.data(), U.size());
@@ -358,7 +372,8 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
   { Prg chi(seed); for (size_t j = 0; j < mp; j++) { __m128i c; chi.bytes(&c, 16); if (R.x[j]) xs = _mm_xor_si128(xs, c); clmul_acc(tlo, thi, R.t[j], c); } }
   __m128i tt = gf128_reduce(tlo, thi);
   w.put(&xs, 16); w.put(&tt, 16);
-  // the random inputs r and the derandomization c = x - r (all instances but the mask)
+  // the random inputs r; the derandomization c = x - r travels in V6, after the receiver's check, so that
+  // the sender's guess (its reply in V5) cannot depend on it
   R.X = X;
   const long mask = prm.N + prm.lam_link;
   for (int g = 0; g < ng; g++) {
@@ -366,30 +381,52 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
     std::vector<Fpp> bt(R.beta[g].begin(), R.beta[g].begin() + t);
     ea_expand_sparse(R.alpha[g], bt, R.G[g].B, R.r[g].data(), R.G[g].n, R.G[g].Nc, cs, cfg.kb, threads);
   }
-  std::vector<uint8_t> C((size_t)mask * prm.n_pos * 32);
-  parallel_for((size_t)prm.n_inst, threads, [&](size_t lo, size_t hi) {
-    for (size_t e = lo; e < hi; e++)
-      for (int tp = 0; tp < prm.n_pos; tp++) {
-        const int g = prm.group_of(tp); const size_t j = e * R.G[g].pg + prm.expo_of(tp);
-        if ((long)e == mask) { R.X[e * prm.n_pos + tp] = R.r[g][j]; continue; }
-        Fpp c; sub(c, X[e * prm.n_pos + tp], R.r[g][j]); to_bytes(&C[(e * prm.n_pos + tp) * 32], c);
-      }
-  }, 64);
-  w.put(C.data(), C.size());
+  for (int tp = 0; tp < prm.n_pos; tp++) {  // the mask instance keeps x = r
+    const int g = prm.group_of(tp);
+    R.X[(size_t)mask * prm.n_pos + tp] = R.r[g][(size_t)mask * R.G[g].pg + prm.expo_of(tp)];
+  }
   return w.b;
+}
+// the derandomization c = x - r of instances [e0, e1) (the receiver's inputs X, its random inputs r)
+inline Bytes lvole_corrections(const Params& prm, const LvoleR& R, long e0, long e1, int threads) {
+  const int n = prm.n_pos;
+  Bytes C((size_t)(e1 - e0) * n * 32);
+  parallel_for((size_t)(e1 - e0), threads, [&](size_t lo, size_t hi) {
+    for (size_t i = lo; i < hi; i++) {
+      const size_t e = (size_t)e0 + i;
+      for (int tp = 0; tp < n; tp++) {
+        const int g = prm.group_of(tp);
+        Fpp c; sub(c, R.X[e * n + tp], R.r[g][e * R.G[g].pg + prm.expo_of(tp)]); to_bytes(&C[(i * n + tp) * 32], c);
+      }
+    }
+  }, 64);
+  return C;
+}
+// the sender's side: K <- K - c Delta_t on instances [e0, e1)
+inline void lvole_apply(const Params& prm, const uint8_t* C, VoleS& out, long e0, long e1, int threads) {
+  const int n = prm.n_pos;
+  std::vector<int> bad((size_t)(e1 - e0), 0);
+  parallel_for((size_t)(e1 - e0), threads, [&](size_t lo, size_t hi) {
+    for (size_t i = lo; i < hi; i++) {
+      const size_t e = (size_t)e0 + i;
+      for (int tp = 0; tp < n; tp++) {
+        Fpp c, cd; if (!from_bytes(c, C + (i * n + tp) * 32)) { bad[i] = 1; break; }
+        mul(cd, c, out.Delta[tp]); sub(out.K[e * n + tp], out.K[e * n + tp], cd);
+      }
+    }
+  }, 64);
+  if (std::count(bad.begin(), bad.end(), 1)) throw Abort("non-canonical F_p' element");
 }
 
 // ---------------------------------------------------------------- V3 (S)
 inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, VoleS& out, int threads) {
-  const int t = S.cfg.t, ng = prm.n_groups(); const uint32_t nb = base_ot_count(prm);
+  const int t = S.cfg.t, ng = prm.n_groups(), tb = t + 2; const uint32_t nb = base_ot_count(prm);
   const size_t m = (size_t)S.G.back().ot0 + (size_t)t * S.G.back().h, mp = lpn_rows(m), nbb = mp / 8;
-  const long mask = prm.N + prm.lam_link;
   Reader rd(v2);
   Aff A = rd.point();
-  const uint8_t* U = rd.take((size_t)ng * (t + 1) * 252 * 32);
+  const uint8_t* U = rd.take((size_t)ng * tb * 252 * 32);
   const uint8_t* u = rd.take(128 * nbb);
   __m128i xs, tt; memcpy(&xs, rd.take(16), 16); memcpy(&tt, rd.take(16), 16);
-  const uint8_t* C = rd.take((size_t)mask * prm.n_pos * 32);
   rd.done();
   std::vector<std::array<uint8_t, 16>> key(nb);  // base-OT keys for S's choices
   parallel_for(nb, threads, [&](size_t lo, size_t hi) {
@@ -414,27 +451,29 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
     __m128i qq = _mm_xor_si128(gf128_reduce(qlo, qhi), gf128_mul(xs, Sk));
     if (!_mm_test_all_ones(_mm_cmpeq_epi8(qq, tt))) throw Abort("sender: OT extension check failed"); }
   // COPEe: q_{g,i,l} = T_{delta_i} + delta_i u = T0 + delta_i y_l, so K_l = -sum_i 2^i q_{g,i,l}
-  std::vector<Fpp> Qbuf((size_t)ng * (t + 1) * 252); std::vector<int> badu((size_t)ng * 252, 0);
+  std::vector<Fpp> Qbuf((size_t)ng * tb * 252); std::vector<int> badu((size_t)ng * 252, 0);
   parallel_for((size_t)ng * 252, threads, [&](size_t lo, size_t hi) {
     for (size_t gi = lo; gi < hi; gi++) {
       const int g = (int)(gi / 252), i = (int)(gi % 252); const uint32_t k = 128 + (uint32_t)gi; const int del = base_choice(S, k);
       Prg p(key[k].data()); uint8_t b[48];
-      for (int l = 0; l <= t; l++) {
+      for (int l = 0; l < tb; l++) {
         p.bytes(b, 48); Fpp T; from_bytes48(T, b);
-        const size_t idx = ((size_t)g * (t + 1) + l) * 252 + i;
+        const size_t idx = ((size_t)g * tb + l) * 252 + i;
         if (del) { Fpp uu; if (!from_bytes(uu, &U[idx * 32])) { badu[gi] = 1; continue; } add(T, T, uu); }
         Qbuf[idx] = T;
       }
     }
   }, 4);
   if (std::count(badu.begin(), badu.end(), 1)) throw Abort("non-canonical F_p' element");
-  std::vector<std::vector<Fpp>> Kb(ng, std::vector<Fpp>(t + 1));
-  parallel_for((size_t)ng * (t + 1), threads, [&](size_t lo, size_t hi) {
-    for (size_t gl = lo; gl < hi; gl++) { Fpp acc; set_zero(acc); for (int i = 251; i >= 0; i--) { dbl(acc, acc); add(acc, acc, Qbuf[gl * 252 + i]); } neg(Kb[gl / (t + 1)][gl % (t + 1)], acc); }
+  S.Kb.assign(ng, std::vector<Fpp>(tb));
+  std::vector<std::vector<Fpp>>& Kb = S.Kb;
+  parallel_for((size_t)ng * tb, threads, [&](size_t lo, size_t hi) {
+    for (size_t gl = lo; gl < hi; gl++) { Fpp acc; set_zero(acc); for (int i = 251; i >= 0; i--) { dbl(acc, acc); add(acc, acc, Qbuf[gl * 252 + i]); } neg(Kb[gl / tb][gl % tb], acc); }
   }, 16);
-  // per group: GGM trees, masked level sums, d, the check value, the expansion and derandomization
+  // per group: GGM trees, masked level sums, d, the check value and the expansion (the keys of the random
+  // VOLE; the derandomization follows in lvole_derand, on V6)
   out.Delta = group_deltas(prm, S.Dg); out.K.assign((size_t)prm.n_inst * prm.n_pos, fe_zero<ModPP>());
-  S.AS.assign(ng, fe_zero<ModPP>());
+  S.AS.assign(ng, fe_zero<ModPP>()); S.rho.assign(ng, {});
   Writer w; w.b.resize(S.G.back().v3off + S.G.back().v3len);
   for (int g = 0; g < ng; g++) {
     const LpnGroup& Gg = S.G[g]; const int h = Gg.h; const size_t L = (size_t)Gg.B;  // leaves used per tree
@@ -470,23 +509,21 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
       to_bytes(part + (size_t)t * h * 32 + (size_t)k * 32, d);
     }
     uint8_t cseed[16]; chk_seed(cseed, S.sidv, g, part, Gg.v3len);
+    copee_seed(S.rho[g].data(), S.sidv, g, part, Gg.v3len);
     sub(S.AS[g], chi_sum(v, cseed, threads), Kb[g][t]);
     uint8_t es[16]; code_seed(es, S.sidv, g);
     std::vector<Fpp> Kg(Gg.n);
     ea_expand_dense(v, Kg.data(), Gg.n, es, S.cfg.kb, threads);
     std::vector<Fpp>().swap(v);
     const std::vector<int> P = prm.group_positions(g);
-    std::vector<int> bad(prm.n_inst, 0);
     parallel_for((size_t)prm.n_inst, threads, [&](size_t lo, size_t hi) {
       for (size_t e = lo; e < hi; e++)
         for (int qi = 0; qi < Gg.pg; qi++) {
           const int tp = P[qi]; Fpp Kv = Kg[e * Gg.pg + qi];
-          if ((long)e != mask) { Fpp c, cd; if (!from_bytes(c, C + (e * prm.n_pos + tp) * 32)) { bad[e] = 1; continue; } mul(cd, c, S.Dg[g]); sub(Kv, Kv, cd); }
           for (int x = 0; x < prm.expo_of(tp); x++) dbl(Kv, Kv);
           out.K[e * prm.n_pos + tp] = Kv;
         }
     }, 64);
-    if (std::count(bad.begin(), bad.end(), 1)) throw Abort("non-canonical F_p' element");
   }
   return w.b;
 }
@@ -536,8 +573,13 @@ inline Bytes lvole_v4(const Params& prm, const Bytes& v3, LvoleR& R, VoleR& out,
     for (int k = 0; k < t; k++) { Fpp c; mul(c, chi_at(cseed, (size_t)k * L + R.alpha[g][k]), R.beta[g][k]); add(xs, xs, c); }
     Fpp xp; sub(xp, xs, R.beta[g][t]);
     if (R.tam.xprime_g == g) add(xp, xp, fe_u64<ModPP>(1));
-    uint8_t buf[32]; to_bytes(buf, xp); w.put(buf, 32);
-    uint8_t hr[16]; chk_hash(hr, R.sidv, g, VR); w.put(hr, 16);
+    w.field(xp);
+    // the COPEe check: y = sum_{l <= t} rho_l y_l + y_{t+1} and its MAC, from the base correlations alone
+    { uint8_t rs[16]; copee_seed(rs, R.sidv, g, part, Gg.v3len); Prg pr(rs);
+      Fpp yc = R.beta[g][t + 1], mc = R.Mb[g][t + 1], tq;
+      for (int l = 0; l <= t; l++) { Fpp rho = pr.field<ModPP>(); mul(tq, rho, R.beta[g][l]); add(yc, yc, tq); mul(tq, rho, R.Mb[g][l]); add(mc, mc, tq); }
+      if (R.tam.copee_chk_g == g) add(yc, yc, fe_u64<ModPP>(1));
+      w.field(yc); w.field(mc); }
     uint8_t es[16]; code_seed(es, R.sidv, g);
     std::vector<Fpp> Mg(Gg.n);
     ea_expand_dense(wv, Mg.data(), Gg.n, es, R.cfg.kb, threads);
@@ -552,28 +594,46 @@ inline Bytes lvole_v4(const Params& prm, const Bytes& v3, LvoleR& R, VoleR& out,
   return w.b;
 }
 
-// ---------------------------------------------------------------- the check (S)
+// ---------------------------------------------------------------- the check (S), on V4
+// The sender checks the COPEe correlations (M = K + y Delta_g on a random combination) before it reveals
+// anything that depends on Delta_g, and computes V_S for V5.
 inline void lvole_check(const Params& prm, const Bytes& v4, LvoleS& S) {
+  const int t = S.cfg.t, ng = prm.n_groups();
   Reader rd(v4);
-  S.VS.assign(prm.n_groups(), fe_zero<ModPP>());
-  for (int g = 0; g < prm.n_groups(); g++) {
-    Fpp xp; if (!from_bytes(xp, rd.take(32))) throw Abort("non-canonical F_p' element");
-    const uint8_t* hr = rd.take(16);
-    Fpp t; mul(t, xp, S.Dg[g]); add(S.VS[g], S.AS[g], t);
-    uint8_t hs[16]; chk_hash(hs, S.sidv, g, S.VS[g]);
-    if (memcmp(hs, hr, 16) && !S.tam.skip_check) throw Abort("sender: VOLE consistency check failed");
+  S.VS.assign(ng, fe_zero<ModPP>());
+  for (int g = 0; g < ng; g++) {
+    Fpp xp, yc, mc;
+    if (!from_bytes(xp, rd.take(32))) throw Abort("non-canonical F_p' element");
+    if (!from_bytes(yc, rd.take(32)) || !from_bytes(mc, rd.take(32))) throw Abort("non-canonical F_p' element");
+    Prg pr(S.rho[g].data()); Fpp kc = S.Kb[g][t + 1], tq;
+    for (int l = 0; l <= t; l++) { Fpp rho = pr.field<ModPP>(); mul(tq, rho, S.Kb[g][l]); add(kc, kc, tq); }
+    mul(tq, yc, S.Dg[g]); add(kc, kc, tq);
+    if (!eq(kc, mc) && !S.tam.skip_check) throw Abort("sender: COPEe check failed");
+    mul(tq, xp, S.Dg[g]); add(S.VS[g], S.AS[g], tq);
   }
   rd.done();
 }
-// V5 (S): the confirmation H'(V_S) per group, which travels with M3
+// V5 (S): H(V_S) per group
 inline Bytes lvole_v5(const Params& prm, const LvoleS& S) {
-  Writer w; for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, S.sidv, g, S.VS[g], "vole-eq2"); w.put(h, 16); }
+  Writer w; for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, S.sidv, g, S.VS[g]); w.put(h, 16); }
   return w.b;
 }
-// V5 received (R): before M4
-inline void lvole_confirm(const Params& prm, const Bytes& v5, const LvoleR& R) {
+// V5 received (R): before the receiver sends anything computed from its MACs, LPN outputs or inputs (V6, M2)
+inline void lvole_confirm(const Params& prm, const Bytes& v5, LvoleR& R) {
   Reader rd(v5);
-  for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, R.sidv, g, R.VR[g], "vole-eq2"); if (memcmp(h, rd.take(16), 16)) throw Abort("receiver: VOLE consistency check failed"); }
+  for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, R.sidv, g, R.VR[g]); if (memcmp(h, rd.take(16), 16)) throw Abort("receiver: VOLE consistency check failed"); }
   rd.done();
+  R.confirmed = true;
+}
+// V6 (R): the derandomization of every real and sacrificed instance (the mask instance keeps x = r).
+// The malicious schedule sends it only after lvole_confirm; the semi-honest variant sends it with V4.
+inline Bytes lvole_v6(const Params& prm, const LvoleR& R, int threads) {
+  if (prm.full && !R.confirmed) throw std::logic_error("lvole_v6 before the receiver's check (lvole_confirm)");
+  return lvole_corrections(prm, R, 0, prm.N + prm.lam_link, threads);
+}
+// V6 received (S): K <- K - c Delta_t on every real and sacrificed instance
+inline void lvole_derand(const Params& prm, const Bytes& v6, VoleS& out, int threads) {
+  if (v6.size() != (size_t)(prm.N + prm.lam_link) * prm.n_pos * 32) throw Abort("short message");
+  lvole_apply(prm, v6.data(), out, 0, prm.N + prm.lam_link, threads);
 }
 }  // namespace ari

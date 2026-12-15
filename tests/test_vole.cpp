@@ -8,19 +8,45 @@ using namespace ari;
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-struct Run { bool aborted = false; std::string msg; VoleS vs; VoleR vr; size_t sz[5] = {0, 0, 0, 0, 0}; };
+// reached: the number of VOLE messages completed (1..6), so that a test can tell where a run aborted
+struct Run { bool aborted = false; std::string msg; VoleS vs; VoleR vr; size_t sz[6] = {0, 0, 0, 0, 0, 0}; int reached = 0; };
 static Run run(const Params& prm, const LpnCfg& cfg, const std::vector<Fpp>& X, uint64_t seed, LvoleTamper ts = {}, LvoleTamper tr = {}) {
   Run o; Prg rS(seed), rR(seed + 1); Bytes sidv(16); rS.bytes(sidv.data(), 16);
   LvoleS S; LvoleR R; S.tam = ts; R.tam = tr;
   try {
-    Bytes v1 = lvole_v1(prm, cfg, rS, S, sidv, 2);
-    Bytes v2 = lvole_v2(prm, cfg, X, rR, v1, R, sidv, 2);
-    Bytes v3 = lvole_v3(prm, v2, rS, S, o.vs, 2);
-    Bytes v4 = lvole_v4(prm, v3, R, o.vr, 2);
-    lvole_check(prm, v4, S);
-    Bytes v5 = lvole_v5(prm, S);
-    lvole_confirm(prm, v5, R);
-    o.sz[0] = v1.size(); o.sz[1] = v2.size(); o.sz[2] = v3.size(); o.sz[3] = v4.size(); o.sz[4] = v5.size();
+    Bytes v1 = lvole_v1(prm, cfg, rS, S, sidv, 2); o.sz[0] = v1.size(); o.reached = 1;
+    Bytes v2 = lvole_v2(prm, cfg, X, rR, v1, R, sidv, 2); o.sz[1] = v2.size(); o.reached = 2;
+    Bytes v3 = lvole_v3(prm, v2, rS, S, o.vs, 2); o.sz[2] = v3.size(); o.reached = 3;
+    Bytes v4 = lvole_v4(prm, v3, R, o.vr, 2); o.sz[3] = v4.size();
+    lvole_check(prm, v4, S); o.reached = 4;
+    Bytes v5 = lvole_v5(prm, S); o.sz[4] = v5.size();
+    lvole_confirm(prm, v5, R); o.reached = 5;
+    Bytes v6 = lvole_v6(prm, R, 2); o.sz[5] = v6.size();
+    lvole_derand(prm, v6, o.vs, 2); o.reached = 6;
+  } catch (Abort& e) { o.aborted = true; o.msg = e.what(); }
+  return o;
+}
+// A whole session on the LPN VOLE in the order of the flights, V1 | V2 | V3 | V4 | V5 | V6 | M1 | M2 | M3 |
+// M4 | M5, recording what the receiver sends; the receiver checks V5 before it sends V6 or M2.
+struct Sched { bool aborted = false; std::string msg; std::vector<std::string> sent_by_R; bool out_ok = false; };
+static Sched run_schedule(const Params& prm, const LpnCfg& cfg, const std::vector<Pt>& W, const std::vector<Pt>& Q, uint64_t seed, LvoleTamper ts = {}) {
+  Sched o; Prg rS(seed), rR(seed + 1), rngS(seed + 2), rngR(seed + 3); Bytes sidv(16); rS.bytes(sidv.data(), 16);
+  uint8_t nR[16], nS[16]; rS.bytes(nR, 16); rS.bytes(nS, 16); Bytes sid = sid_of(prm, nR, nS);
+  Sender S(prm, Q, rngS, 2); Receiver R(prm, W, rngR, 2);
+  LvoleS ls; LvoleR lr; ls.tam = ts; VoleS vs; VoleR vr;
+  try {
+    Bytes v1 = lvole_v1(prm, cfg, rS, ls, sidv, 2);
+    Bytes v2 = lvole_v2(prm, cfg, R.vole_inputs(), rR, v1, lr, sidv, 2); o.sent_by_R.push_back("V2");
+    Bytes v3 = lvole_v3(prm, v2, rS, ls, vs, 2);
+    Bytes v4 = lvole_v4(prm, v3, lr, vr, 2); R.X = vr.X; o.sent_by_R.push_back("V4");
+    lvole_check(prm, v4, ls); Bytes v5 = lvole_v5(prm, ls);
+    lvole_confirm(prm, v5, lr); Bytes v6 = lvole_v6(prm, lr, 2); o.sent_by_R.push_back("V6");
+    lvole_derand(prm, v6, vs, 2); S.keygen(vs); Bytes m1 = S.msg1(sid);
+    Bytes m2 = R.msg2(sid, m1, vr.M); o.sent_by_R.push_back("M2");
+    Bytes m3 = S.msg3(m2);
+    Bytes m4 = R.msg4(m3); o.sent_by_R.push_back("M4");
+    Bytes m5 = S.msg5(m4);
+    o.out_ok = R.finish(m5) == brute_force(prm, W, Q);
   } catch (Abort& e) { o.aborted = true; o.msg = e.what(); }
   return o;
 }
@@ -91,8 +117,13 @@ int main() {
     SessionResult res = run_session(prm, W, Q, 900 + ci, 2, SenderTamper(), ReceiverTamper(), &o.vs, &o.vr);
     bool ok = !res.aborted && res.out == brute_force(prm, W, Q);
     CHECK(ok);
-    printf("[vole] %s groups=%d t=%d: %s; V1 %zu B, V2 %zu B, V3 %zu B, V4 %zu B, V5 %zu B; session %s\n", prm.describe().c_str(), prm.n_groups(), cfgs[ci].cfg.t,
-           o.aborted ? ("abort: " + o.msg).c_str() : (correct(prm, o, X) ? "M = K + Delta X on every instance and position" : "WRONG"), o.sz[0], o.sz[1], o.sz[2], o.sz[3], o.sz[4], ok ? "ok" : "MISMATCH");
+    printf("[vole] %s groups=%d t=%d: %s; V1 %zu B, V2 %zu B, V3 %zu B, V4 %zu B, V5 %zu B, V6 %zu B; session %s\n", prm.describe().c_str(), prm.n_groups(), cfgs[ci].cfg.t,
+           o.aborted ? ("abort: " + o.msg).c_str() : (correct(prm, o, X) ? "M = K + Delta X on every instance and position" : "WRONG"), o.sz[0], o.sz[1], o.sz[2], o.sz[3], o.sz[4], o.sz[5], ok ? "ok" : "MISMATCH");
+    if (prm.full) {  // the same session in the order of the flights
+      Sched sc = run_schedule(prm, cfgs[ci].cfg, W, Q, 600 + ci);
+      CHECK(!sc.aborted && sc.out_ok);
+      printf("[schedule] %s: eleven flights, %s\n", prm.describe().c_str(), !sc.aborted && sc.out_ok ? "output equals brute force" : ("FAILED " + sc.msg).c_str());
+    }
   }
   // tampering: every run aborts or keeps correct correlations
   const Params prm(2, 32, 32, 40, 40, {}, 0, -1, true, 16);
@@ -103,9 +134,20 @@ int main() {
     Run o = run(prm, small, X, seed, ts, tr);
     if (o.aborted) ab++; else if (correct(prm, o, X)) good++; else { printf("FAIL %s: passed with wrong correlations\n", what); fails++; }
   };
-  int ab = 0, good = 0;
-  for (int k = 0; k < 6; k++) { LvoleTamper ts; ts.d_tree = k * 7; trial("d", ts, {}, ab, good, 300 + k); }
-  CHECK(ab == 6); printf("[tamper] S: wrong d in a tree: %d/6 aborted\n", ab);
+  int ab = 0, good = 0, by_r = 0, early = 0;
+  for (int k = 0; k < 6; k++) {
+    LvoleTamper ts; ts.d_tree = k * 7; Run o = run(prm, small, X, 300 + k, ts, {});
+    if (o.aborted) { ab++; by_r += o.msg.find("receiver") != std::string::npos && o.reached == 4; } else if (correct(prm, o, X)) good++; else { printf("FAIL d: passed with wrong correlations\n"); fails++; }
+  }
+  CHECK(ab == 6 && by_r == 6); printf("[tamper] S: wrong d in a tree: %d/6 aborted, all by the receiver's check of V5\n", ab);
+  // the scenario of the d_tree review: the receiver must abort before it sends anything computed from its MACs
+  { int before_m2 = 0;
+    for (int k = 0; k < 6; k++) {
+      LvoleTamper ts; ts.d_tree = k * 7 + 3; Sched sc = run_schedule(prm, small, W, Q, 700 + k, ts);
+      before_m2 += sc.aborted && sc.msg.find("receiver: VOLE consistency check failed") != std::string::npos && sc.sent_by_R == std::vector<std::string>{"V2", "V4"};
+    }
+    CHECK(before_m2 == 6);
+    printf("[tamper] S: wrong d in a tree, whole session: %d/6 aborted by the receiver after V2 and V4 only, before V6 and M2\n", before_m2); }
   ab = good = 0;
   for (int g = 0; g < 4; g++) { LvoleTamper tr; tr.xprime_g = g; trial("x'", {}, tr, ab, good, 310 + g); }
   CHECK(ab == 4); printf("[tamper] R: wrong x' in a group: %d/4 aborted\n", ab);
@@ -113,23 +155,34 @@ int main() {
   for (int k = 0; k < 16; k++) { LvoleTamper tr; tr.kos_byte = 1000 + 997 * k; trial("kos", {}, tr, ab, good, 320 + k); }
   CHECK(ab > 0 && ab + good == 16);
   printf("[tamper] R: one bit of the IKNP matrix flipped: %d/16 aborted (KOS), %d/16 unaffected (key bit 0)\n", ab, good);
-  ab = good = 0;
-  for (int k = 0; k < 24; k++) { LvoleTamper ts; ts.ggm_ot = (long)G[k % 4].ot0 + 5 * k; trial("ggm", ts, {}, ab, good, 330 + k); }
-  CHECK(ab > 0 && good > 0 && ab + good == 24);
-  printf("[tamper] S: one masked level sum changed: %d/24 aborted, %d/24 unaffected (the receiver took the other one)\n", ab, good);
-  ab = good = 0;
-  int by_r = 0;
-  for (int k = 0; k < 24; k++) {  // a sender that ignores its own check: the receiver's confirmation must catch it
+  ab = good = by_r = 0;
+  for (int k = 0; k < 24; k++) {
+    LvoleTamper ts; ts.ggm_ot = (long)G[k % 4].ot0 + 5 * k; Run o = run(prm, small, X, 330 + k, ts, {});
+    if (o.aborted) { ab++; by_r += o.msg.find("receiver") != std::string::npos && o.reached == 4; } else if (correct(prm, o, X)) good++; else { printf("FAIL ggm: passed with wrong correlations\n"); fails++; }
+  }
+  CHECK(ab > 0 && good > 0 && ab + good == 24 && by_r == ab);
+  printf("[tamper] S: one masked level sum changed: %d/24 aborted by the receiver's check, %d/24 unaffected (the receiver took the other one)\n", ab, good);
+  ab = good = by_r = 0;
+  for (int k = 0; k < 24; k++) {  // the sender skips its own (COPEe) check: the receiver's check still catches its deviations
     LvoleTamper ts; ts.ggm_ot = (long)G[k % 4].ot0 + 5 * k + 1; ts.skip_check = true;
     Run o = run(prm, small, X, 400 + k, ts, {});
     if (o.aborted) { ab++; if (o.msg.find("receiver") != std::string::npos) by_r++; } else if (correct(prm, o, X)) good++; else { printf("FAIL skip: passed with wrong correlations\n"); fails++; }
   }
   CHECK(ab > 0 && good > 0 && ab + good == 24 && by_r == ab);
-  printf("[tamper] S changes a level sum and ignores its check: %d/24 aborted by the receiver's confirmation, %d/24 unaffected\n", ab, good);
-  ab = good = 0;
-  for (int k = 0; k < 24; k++) { LvoleTamper tr; tr.copee_u = (long)(k * 41) * (small.t + 1) + (k % (small.t + 1)); trial("copee", {}, tr, ab, good, 360 + k); }
-  CHECK(ab > 0 && good > 0 && ab + good == 24);
-  printf("[tamper] R: one COPEe correction changed: %d/24 aborted (key bit 1), %d/24 unaffected (key bit 0)\n", ab, good);
+  printf("[tamper] S changes a level sum and skips its own check: %d/24 aborted by the receiver, %d/24 unaffected\n", ab, good);
+  ab = good = early = 0;
+  for (int k = 0; k < 24; k++) {  // l = k mod (t + 2) covers the noise values and both check masks
+    LvoleTamper tr; tr.copee_u = (long)(k * 41) * (small.t + 2) + (k % (small.t + 2)); Run o = run(prm, small, X, 360 + k, {}, tr);
+    if (o.aborted) { ab++; early += o.msg == "sender: COPEe check failed" && o.reached == 3; } else if (correct(prm, o, X)) good++; else { printf("FAIL copee: passed with wrong correlations\n"); fails++; }
+  }
+  CHECK(ab > 0 && good > 0 && ab + good == 24 && early == ab);
+  printf("[tamper] R: one COPEe correction changed: %d/24 aborted by the sender's COPEe check before V5 (key bit 1), %d/24 unaffected (key bit 0)\n", ab, good);
+  ab = good = early = 0;
+  for (int g = 0; g < 4; g++) {
+    LvoleTamper tr; tr.copee_chk_g = g; Run o = run(prm, small, X, 380 + g, {}, tr);
+    if (o.aborted) { ab++; early += o.msg == "sender: COPEe check failed" && o.reached == 3; } else good++;
+  }
+  CHECK(ab == 4 && early == 4); printf("[tamper] R: wrong COPEe check value in a group: %d/4 aborted by the sender before V5\n", ab);
   printf(fails ? "%d FAILURES\n" : "all VOLE tests passed (0 failures)\n", fails);
   return fails != 0;
 }

@@ -35,11 +35,12 @@ python3 tools/summarize.py results   # the tables below, from results/*.txt (als
 python3 tools/summarize.py paper-results baselines/zc26/results   # the paper's tables, with ZC26's code on the same machine
 sudo sh tools/run_net.sh           # two processes over TCP behind tc netem (LAN, then WAN) into results/net.txt
 sh tools/edge_alternate.sh         # only the timing experiment, the full run's last step (12 minutes; run it alone)
+sh tools/radii.sh                  # only the benchmarks of a radius per sender point, a step of the full run (5 minutes; run it alone) into results/radii.txt
 python3 tools/edge_alternate.py paper-results/edge_alternate.txt   # the experiment's statistics, for the paper's run
 sh baselines/oprf/run_baselines.sh /path/to/libvolepsi   # the two simpler designs (needs volePSI) into results/baselines.txt
 ```
 
-The full run takes about two and a half hours on our machine: 134 minutes for the benchmarks and 12 for the timing experiment at the end. Most of it goes to the cells of the ZC26 grid that take the longest: d = 4 at N = 2^12 and d = 3 at N = 2^16, one thread each. To keep the run going if the connection drops, start it with `nohup sh run_benchmarks.sh 32 > run.log 2>&1 &`. The slowest cells run just before the timing experiment, so an interrupted run keeps everything before them. Runs whose memory need exceeds the machine's free memory are skipped, with a line in the output saying so:
+The full run takes about two and a half hours on our machine: 134 minutes for the benchmarks, 5 for those of a radius per sender point (`tools/radii.sh`) and 12 for the timing experiment at the end. Most of it goes to the cells of the ZC26 grid that take the longest: d = 4 at N = 2^12 and d = 3 at N = 2^16, one thread each. To keep the run going if the connection drops, start it with `nohup sh run_benchmarks.sh 32 > run.log 2>&1 &`. The slowest cells run just before the timing experiment, so an interrupted run keeps everything before them. Runs whose memory need exceeds the machine's free memory are skipped, with a line in the output saying so:
 
 - the run in the GRS23 setting needs about 12 GB;
 - the balanced run with 2^20 points per side needs about 30 GB (it is skipped below 48 GB of free memory);

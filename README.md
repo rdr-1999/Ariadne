@@ -1,6 +1,6 @@
 # Ariadne: maliciously secure fuzzy PSI for L∞ (C++ implementation)
 
-Ariadne is the fuzzy PSI protocol of the paper *Ariadne: Fuzzy PSI Secure Against Both Parties* by Riddhiman Dutta Roy and Arpita Patra ([Cryptology ePrint Archive, Paper 2026/3623](https://eprint.iacr.org/2026/3623)). [`paper/ariadne-eprint-2026-3623.pdf`](paper/ariadne-eprint-2026-3623.pdf) is the version of the paper that this README and the comments in the code refer to: their section, figure and table numbers are those of that PDF. The ePrint page has the latest version. To cite the paper, see [Citation](#citation).
+Ariadne is the fuzzy PSI protocol of the paper *Ariadne: Fuzzy PSI Secure Against Both Parties* by Riddhiman Dutta Roy and Arpita Patra ([Cryptology ePrint Archive, Paper 2026/3623](https://eprint.iacr.org/2026/3623)). A copy of the paper is in [`paper/ariadne-eprint-2026-3623.pdf`](paper/ariadne-eprint-2026-3623.pdf). To cite the paper, see [Citation](#citation).
 
 This is a from-scratch C++17 implementation of Ariadne, covering everything the protocol needs:
 

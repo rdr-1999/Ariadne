@@ -1,4 +1,4 @@
-// Two simpler designs that the paper compares Ariadne with (Section 9.2), on the RR22 OPRF of
+// Two simpler designs that the paper compares Ariadne with (Section 10.4), on the RR22 OPRF of
 // volePSI (the library behind the code of ZC26):
 //   design=expand  sender-side ball expansion: the receiver queries a maliciously secure OPRF on
 //                  its N points; the sender sends a table with one entry for every occurrence of a

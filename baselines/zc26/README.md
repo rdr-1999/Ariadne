@@ -1,6 +1,6 @@
 # Baseline: ZC26 on our machine
 
-Section 9 compares Ariadne with the OPPRF-based protocol of Zhang et al. ("Breaking the Curse of Dimensionality: Fuzzy PSI without O((log δ)^d) Overhead", ACM CCS 2026; ZC26 below). We ran ZC26's public code on the machine behind our numbers, on every cell of its benchmark grid and behind the same emulated LAN and WAN as Ariadne, so every comparison in the paper is between two codes on one machine. This folder holds what reproduces those runs and their raw outputs. We do not redistribute ZC26's code; it is at https://github.com/RWC-Lab/SK-Apart-FPSI.
+Section 10 of the paper compares Ariadne with the OPPRF-based protocol of Zhang et al. ("Breaking the Curse of Dimensionality: Fuzzy PSI without O((log δ)^d) Overhead", ACM CCS 2026; ZC26 below), on ZC26's benchmark grid in Section 10.5 (Table 7) and behind an emulated network in Section 10.7 (Table 8). We ran ZC26's public code on the machine behind our numbers, on every cell of its benchmark grid and behind the same emulated LAN and WAN as Ariadne, so every comparison in the paper is between two codes on one machine. This folder holds what reproduces those runs and their raw outputs. We do not redistribute ZC26's code; it is at https://github.com/RWC-Lab/SK-Apart-FPSI.
 
 ## Versions used
 

@@ -12,7 +12,7 @@ from collections import OrderedDict
 R = sys.argv[1] if len(sys.argv) > 1 else "results"
 ZD = sys.argv[2] if len(sys.argv) > 2 else None
 DELTAS = (16, 32, 64, 128, 256)
-# Zhang and Cao, CCS 2026 (Pi^opprf, semi-honest), single thread, LAN: (MB, s) for delta = 16..256
+# Zhang et al., CCS 2026 (Pi^opprf, semi-honest), single thread, LAN: (MB, s) for delta = 16..256
 ZC26 = {
     (8, 2): [(1.914, .385), (2.060, .387), (2.237, .401), (2.389, .421), (2.569, .439)],
     (8, 3): [(3.411, .426), (3.856, .452), (4.499, .565), (4.919, .616), (5.387, .642)],
@@ -183,7 +183,7 @@ if BL:
              r["queries"], r["entries"], f3(r["comm_mb"]), r["flights"], f3(r["sender_s"]), f3(r["receiver_s"]), f3(r["compute_s"]), f3(r["lan_s"]), f3(r["wan_s"]), r["rss_mb"]))
     emit("")
 
-# 2. the grid of Zhang and Cao
+# 2. the grid of Zhang et al. (ZC26)
 grid_rows = []
 for k in (8, 12, 16):
     grid_rows += results("zc_2e%d.txt" % k)

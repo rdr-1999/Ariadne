@@ -1,4 +1,4 @@
-// F_bVOLE (Figure 3 of the paper) secure against malicious parties, from dual LPN, with key groups.
+// F_bVOLE (Figure 4 of the paper) secure against malicious parties, from dual LPN, with key groups.
 //
 // For each key group g (Params::w; one key Delta_g, and Delta_t = 2^{e_t} Delta_g for its
 // positions), the parties make a random VOLE of length n_g = n_inst * |g| with field inputs r: the
@@ -34,7 +34,7 @@
 //               deviated on.
 //   V6, R -> S: the derandomization c of every real and sacrificed instance, after the receiver's check.
 //
-// Why this order (README, "The VOLE"; Appendix D of the paper): before its check, the receiver sends
+// Why this order (README, "The VOLE"; Section 8 of the paper): before its check, the receiver sends
 // nothing computed from its leaves, MACs, LPN outputs or inputs (x' is masked by y*, and the COPEe check
 // uses base correlations only). A deviating sender therefore fixes its guess, its reply in V5, without
 // information on the noise, and learns only whether the guess holds: the static leakage on the LPN noise
@@ -117,7 +117,7 @@ ARI_INLINE Fpp small_fe(const uint8_t* b) { Fpp r; memcpy(r.l, b, 16); r.l[2] = 
 
 // ---------------------------------------------------------------- shape and parameters
 // noise weight t per key group, code length >= rate n, expander weight kb (terms per output, even).
-// t = 128 with kb = 40: tools/lpn_bound.py bounds every linear test by 2^-150 for n <= 2^24 (Appendix of the paper).
+// t = 128 with kb = 40: tools/lpn_bound.py bounds every linear test by 2^-150 for n <= 2^24 (Appendix A of the paper).
 struct LpnCfg { int t = 128; int rate = 4; int kb = 40; };
 struct LpnGroup { long n; int pg, h; long B, Nc; size_t ot0, u0, v3off, v3len; };  // block B <= 2^h leaves, code length t B
 inline std::vector<LpnGroup> lpn_shape(const Params& prm, const LpnCfg& c) {

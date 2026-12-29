@@ -3,7 +3,7 @@
 Run: python3 tools/gen_consts.py > src/consts.h   (pure Python, no dependencies)
 
 The curve is y^2 = x^3 + 20 over F_q (255 bits, j-invariant 0). Its order p is prime, and
-p - 1 = 6 p' with p' prime, so theta = 64 = 2^6 has order p' in Z_p^* (Section 6 of the paper).
+p - 1 = 6 p' with p' prime, so theta = 64 = 2^6 has order p' in Z_p^* (Section 4.3 and Appendix B of the paper).
 """
 import hashlib, math, random, sys
 

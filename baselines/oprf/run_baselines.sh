@@ -1,5 +1,5 @@
 #!/bin/sh
-# The two simpler designs of the paper's Section 9.2 (bench_baselines.cpp), on volePSI's RR22 OPRF.
+# The two simpler designs of the paper's Section 10.4 (bench_baselines.cpp), on volePSI's RR22 OPRF.
 # Run from the artifact's root, with the volePSI that ZC26 uses (baselines/zc26/README.md):
 #   sh baselines/oprf/run_baselines.sh /path/to/libvolepsi [reps]
 # Writes results/baselines.txt. One thread throughout; the largest run (expansion at d = 3,
@@ -20,7 +20,7 @@ run() {
   if [ "$(memgb)" -lt "$need" ]; then echo "skipped (needs about $need GB of free memory): bench_baselines $*" | tee -a $F
   else $B "$@" >> $F || echo "bench_baselines $* exited with an error" | tee -a $F; fi
 }
-# d = 2, N = M = 2^12: the setting of the paper's Tables 2 and 10
+# d = 2, N = M = 2^12: the setting of the paper's Tables 5 and 6
 for dl in 4 8 16 32; do run 2 covers 2 32 $dl 2^12 2^12 $REPS; done
 for dl in 4 8 16; do run 4 expand 2 32 $dl 2^12 2^12 $REPS; done
 run 6 expand 2 32 32 2^12 2^12 1

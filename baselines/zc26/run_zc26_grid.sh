@@ -1,6 +1,6 @@
 #!/bin/sh
 # ZC26's code on its whole benchmark grid (its Table 2) on this machine, so that every cell of the
-# paper's Table 3 compares runs on one machine: N = M = 2^8, 2^12, 2^16; d = 2, 3, 4; delta = 16..256;
+# paper's Table 7 compares runs on one machine: N = M = 2^8, 2^12, 2^16; d = 2, 3, 4; delta = 16..256;
 # one thread per party, each party on its own core, over localhost without network emulation.
 # Run from ZC26's build directory (about 1.5 hours with the default repetitions):
 #   cd /path/to/SK-Apart-FPSI/build && sh /path/to/ariadne/baselines/zc26/run_zc26_grid.sh [reps8] [reps12] [reps16]

@@ -1,6 +1,6 @@
 # Baselines: two simpler designs on volePSI's OPRF
 
-Section 9.2 of the paper compares Ariadne with two simpler designs. Both use the OPRF of
+Section 10.4 of the paper compares Ariadne with two simpler designs. Both use the OPRF of
 Raghuraman and Rindal (RR22) as implemented in volePSI, the library under ZC26's code, so this
 folder builds against the same volePSI as `baselines/zc26/`.
 

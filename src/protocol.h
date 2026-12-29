@@ -1,4 +1,4 @@
-// Ariadne (Section 7, Figures 4-5): the sender and the receiver, message by message, with the
+// Ariadne (Section 7, Figures 6-7): the sender and the receiver, message by message, with the
 // message formats of the reference model (tools/ref/mfpsi_ref.py, spec v1.1). F_bVOLE is an input
 // here (src/vole.h realizes it). Heavy loops run on `threads` threads.
 #pragma once

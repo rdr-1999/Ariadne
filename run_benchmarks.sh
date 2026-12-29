@@ -2,7 +2,7 @@
 # Reproduces every number in results/.
 #   sh run_benchmarks.sh [threads]           full run (the configuration behind the paper's numbers)
 #   sh run_benchmarks.sh [threads] --quick   smoke test in a few minutes; NOT the paper's numbers
-# The comparison with Zhang and Cao (ZC26) runs on one thread, as their numbers do; [threads] is used
+# The comparison with Zhang et al. (ZC26) runs on one thread, as their numbers do; [threads] is used
 # by the multi-threaded runs (threads.txt, unbalanced.txt, grs23.txt and one headline line).
 # Every run checks the receiver's output against the exact answer and prints "check=MISMATCH" if
 # they differ. The slowest cells (d = 4 at 2^12, d = 3 at 2^16) come near the end, so an interrupted
@@ -35,7 +35,7 @@ run() {
 }
 rm -f $OUT/headline.txt $OUT/headline_u64.txt $OUT/edge.txt $OUT/table.txt $OUT/smalldelta.txt $OUT/keys.txt $OUT/levels.txt $OUT/zc_2e8.txt $OUT/zc_2e12.txt $OUT/zc_2e16.txt $OUT/threads.txt $OUT/unbalanced.txt $OUT/grs23.txt $OUT/radii.txt $OUT/edge_alternate.txt
 
-# headline: d = 2, u = 32, delta = 32, N = M = 2^12 (the setting of the paper's Table 2). Defaults:
+# headline: d = 2, u = 32, delta = 32, N = M = 2^12 (the setting of the paper's Table 5). Defaults:
 # the LPN-based VOLE with noise weight 128, key groups of w = 16 bits (4 VOLE keys)
 run 2 $OUT/headline.txt 2 32 32 2^12 2^12 1 $P
 run 2 $OUT/headline.txt 2 32 32 2^12 2^12 1 $P vole=dealer
@@ -76,7 +76,7 @@ if [ $QUICK = 0 ]; then
   for L in 0,2,4 0,3; do run 4 $OUT/levels.txt 3 32 32 2^12 2^12 1 1 lam=$L; done
 fi
 
-# the grid of ZC26 (Table 2 of Zhang and Cao, CCS 2026): N = M, one thread
+# the grid of ZC26 (Table 2 of Zhang et al., CCS 2026): N = M, one thread
 if [ $QUICK = 1 ]; then
   for d in 2 3; do for dl in 16 32; do run 2 $OUT/zc_2e8.txt $d 32 $dl 2^8 2^8 1 1; done; done
 else
@@ -105,7 +105,7 @@ else
   run 4 $OUT/unbalanced.txt 2 32 32 2^16 2^10 $T 3
 fi
 
-# the setting of GRS23 (Figure 2): 2,700 L-infinity balls of radius 30 in a universe of 2^32 per
+# the setting of GRS23's cost estimate: 2,700 L-infinity balls of radius 30 in a universe of 2^32 per
 # coordinate and 10^6 points in the plane. In GRS23 the party holding the balls learns the output,
 # so our receiver holds the 2,700 centres and the sender the 10^6 points
 if [ $QUICK = 0 ]; then
@@ -123,7 +123,7 @@ if [ $QUICK = 0 ]; then
   for dl in 16 32 64 128 256; do run 24 $OUT/zc_2e16.txt 3 32 $dl 2^16 2^16 1 1; done
 fi
 
-# the timing experiment (appendix "Timing" of the paper): both schedules of the edge check on uniform
+# the timing experiment (Section 10.11 of the paper, "Timing"): both schedules of the edge check on uniform
 # and clustered points, in ten rounds of four processes on one pinned core; it comes last, so that
 # nothing else runs meanwhile
 QUICK=$QUICK RESULTS=$OUT IN_RUN=1 sh tools/edge_alternate.sh || echo "the timing experiment exited with an error" | tee -a $OUT/edge_alternate.txt

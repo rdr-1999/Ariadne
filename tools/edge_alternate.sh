@@ -2,7 +2,7 @@
 # The receiver's edge check on clustered against uniform points, with the fixed schedule (the default)
 # and with the earlier one (edge=fast), in alternating processes: every round runs the four
 # configurations, each in its own process, in an order that rotates from round to round, on one
-# pinned CPU and with fresh inputs per round (seed=). Appendix "Timing" of the paper.
+# pinned CPU and with fresh inputs per round (seed=). Section 10.11 ("Timing") of the paper.
 #
 #   sh tools/edge_alternate.sh [rounds] [sessions per process]     (defaults: 10 and 3; 12 minutes on the paper's machine)
 #   CPU=4 sh tools/edge_alternate.sh                                (another CPU; default 2)

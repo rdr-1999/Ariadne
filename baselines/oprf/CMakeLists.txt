@@ -1,4 +1,4 @@
-# The two simpler designs of the paper's Section 9.2 on the RR22 OPRF of volePSI. Build with the
+# The two simpler designs of the paper's Section 10.4 on the RR22 OPRF of volePSI. Build with the
 # volePSI that ZC26 uses (baselines/zc26/README.md), installed to ../libvolepsi:
 #   cmake -S baselines/oprf -B build-oprf -DCMAKE_BUILD_TYPE=Release -DvolePSI_DIR=/path/to/libvolepsi/lib/cmake/volePSI
 #   cmake --build build-oprf --parallel

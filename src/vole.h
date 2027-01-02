@@ -24,12 +24,15 @@
 //               then the bits of each Delta_g.
 //   V2, R -> S: the base-OT sender message; COPEe corrections for t + 2 base correlations per
 //               group (the noise values and the two check masks); the IKNP matrix and KOS check for
-//               the GGM OTs, whose choice bits are the complements of the noise positions' bits.
-//   V3, S -> R: for every GGM level the two masked level sums; for every tree d = K_beta - sum of
-//               its leaves.
+//               the GGM OTs, whose choice bits are the complements of the noise positions' bits; a
+//               16-byte nonce that, with the session, fixes the seed of the code.
+//   V3, S -> R: for every GGM level the two masked level sums; for every tree d = K_beta - (sum of
+//               its B used leaves) - psi, where psi = leaf_field(XOR of its 2^h - B unused leaves), or 0
+//               if 2^h = B. An honest receiver knows every unused leaf; psi stops a receiver that
+//               punctures an unused leaf, and so learns every used leaf, from reading K_beta off d.
 //   V4, R -> S: per group x' = x* - y* and the COPEe check (y, M) on a random combination of the
 //               base correlations. The sender aborts unless M = K + y Delta_g.
-//   V5, S -> R: per group H(V_S); the receiver aborts unless it equals H(V_R). A deviating sender
+//   V5, S -> R: per group the 256-bit H(V_S); the receiver aborts unless it equals H(V_R). A deviating sender
 //               passes only if it can compute V_R, which needs the noise positions of every tree it
 //               deviated on.
 //   V6, R -> S: the derandomization c of every real and sacrificed instance, after the receiver's check.
@@ -45,6 +48,13 @@
 // sends V5, its first message that depends on Delta_g: a receiver that sends inconsistent COPEe
 // corrections passes only if it guesses the bits of Delta_g involved (s bits with probability 2^-s;
 // using a key needs all of it).
+//
+// 128-bit level (Section 8 of the paper): no AES key is shared between sessions or between GGM levels. The
+// GGM PRG uses one key pair per (group, tree, level) and leaf_field one key per tree, so that every key meets
+// at most one input the receiver does not know; with one fixed key, a search over 2^128 / (t h n_groups)
+// seeds would find some path node, and then Delta_g. The base-OT expansions (IKNP columns, COPEe) use
+// AES-CTR with a salt per transfer and key for the same reason; the tree check draws its coefficients
+// from all of F_p', and V5 hashes to 256 bits.
 #pragma once
 #include <array>
 #include "protocol.h"
@@ -85,32 +95,44 @@ inline void transpose128(__m128i* rows, const uint8_t* cols, size_t n, size_t fr
     }
   }
 }
-inline void prg_bits(uint8_t* out, size_t nbytes, const uint8_t key[16]) { Prg g(key); g.bytes(out, nbytes); }
+inline void prg_bits(uint8_t* out, size_t nbytes, const uint8_t key[16], uint64_t salt) { Prg g(key, salt); g.bytes(out, nbytes); }
 
-// ---------------------------------------------------------------- fixed-key AES
-struct FixedAes {
-  Aes128 a[4];
-  FixedAes() { for (int i = 0; i < 4; i++) { uint8_t k[16]; Hasher h("vole-aes"); h.put_u8((uint8_t)i); h.get(k, 16); a[i].set_key(k); } }
+// ---------------------------------------------------------------- AES keyed per session and per use
+// Both parties derive the same public keys from the session: (g, k, l, 0/1) for the two halves of the GGM
+// PRG at level l of tree k of group g, (g, k, 0, 2) for leaf_field in that tree, and one key for tccr, whose
+// tweak separates the transfers of a session.
+struct VoleAes {
+  Aes128 kdf, tc;
+  void init(const Bytes& sidv) {
+    uint8_t k[16];
+    { Hasher h("vole-aes-kdf"); h.put(sidv.data(), 16); h.get(k, 16); kdf.set_key(k); }
+    { Hasher h("vole-aes-tccr"); h.put(sidv.data(), 16); h.get(k, 16); tc.set_key(k); }
+  }
+  void key(Aes128& a, uint32_t g, uint32_t k, uint32_t l, uint32_t use) const {
+    __m128i b = kdf.enc(_mm_set_epi32((int)g, (int)k, (int)l, (int)use));
+    uint8_t kb[16]; _mm_storeu_si128((__m128i*)kb, b); a.set_key(kb);
+  }
 };
-inline const FixedAes& faes() { static FixedAes f; return f; }
-ARI_INLINE void ggm_children(__m128i x, __m128i& l, __m128i& r) {  // length-doubling PRG
-  __m128i b[2] = {x, x}; const FixedAes& F = faes();
-  b[0] = F.a[0].enc(b[0]); b[1] = F.a[1].enc(b[1]);
-  l = _mm_xor_si128(b[0], x); r = _mm_xor_si128(b[1], x);
+ARI_INLINE void ggm_children(__m128i x, __m128i& l, __m128i& r, const Aes128& A0, const Aes128& A1) {  // length-doubling PRG
+  l = _mm_xor_si128(A0.enc(x), x); r = _mm_xor_si128(A1.enc(x), x);
 }
-inline void leaf_field(Fpp& out, __m128i x) {  // a GGM leaf as a uniform element of F_p' (rejection sampling)
+inline void leaf_field(Fpp& out, __m128i x, const Aes128& A) {  // a GGM leaf as a uniform element of F_p' (rejection sampling)
   for (long long c = 1;; c += 2) {
     __m128i b[2] = {_mm_xor_si128(x, _mm_set_epi64x(0, c)), _mm_xor_si128(x, _mm_set_epi64x(0, c + 1))};
-    faes().a[2].enc_k<2>(b);
+    A.enc_k<2>(b);
     b[0] = _mm_xor_si128(b[0], x); b[1] = _mm_xor_si128(b[1], x);
     uint64_t l[4]; memcpy(l, b, 32); l[3] &= (1ULL << 60) - 1;  // 252 bits; p' has 252 bits
     if (lt4(l, k::PP)) { memcpy(out.l, l, 32); return; }  // a uniform value below p' is a uniform Montgomery representation
   }
 }
-ARI_INLINE __m128i tccr(uint64_t i, __m128i x) {  // pi(pi(x) + i) + pi(x): masks the OT messages
-  const Aes128& P = faes().a[3];
+ARI_INLINE __m128i tccr(uint64_t i, __m128i x, const Aes128& P) {  // pi(pi(x) + i) + pi(x): masks the OT messages
   __m128i px = P.enc(x);
   return _mm_xor_si128(P.enc(_mm_xor_si128(px, _mm_set_epi64x(0, (long long)i))), px);
+}
+// the salt of base OT k's key for choice bit b (the upper half of its AES-CTR counter blocks)
+inline uint64_t ot_salt(const Bytes& sidv, uint32_t k, int b) {
+  Hasher h("vole-prg-salt"); h.put(sidv.data(), 16); h.put_be(k, 4); h.put_u8((uint8_t)b);
+  uint8_t o[8]; h.get(o, 8); uint64_t v; memcpy(&v, o, 8); return v;
 }
 // a uniformly random element of a 2^128-element subset of F_p' (Montgomery limbs below 2^128)
 ARI_INLINE Fpp small_fe(const uint8_t* b) { Fpp r; memcpy(r.l, b, 16); r.l[2] = r.l[3] = 0; return r; }
@@ -225,28 +247,41 @@ inline void ea_expand_sparse(const std::vector<uint32_t>& alpha, const std::vect
     }
   }, 1024);
 }
-inline void code_seed(uint8_t s[16], const Bytes& sidv, int g) { Hasher h("vole-code"); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.get(s, 16); }
+// the code's seed: from the session and a nonce of the receiver (in V2), so that nobody can search for a
+// code outside the 2^-40 of seeds for which the LPN bound of the paper is not proven
+inline void code_seed(uint8_t s[16], const Bytes& sidv, const uint8_t cn[16], int g) { Hasher h("vole-code"); h.put(sidv.data(), 16); h.put(cn, 16); h.put_be((uint32_t)g, 4); h.get(s, 16); }
 inline void chk_seed(uint8_t s[16], const Bytes& sidv, int g, const uint8_t* part, size_t len) { Hasher h("vole-chk"); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(part, len); h.get(s, 16); }
+// the tree check's coefficient chi_i: a uniform element of F_p', by rejection sampling from AES(seed) at
+// counter blocks (i, c) (random access, so that chi_sum can split the sum)
+ARI_INLINE void chi_elem(Fpp& out, const Aes128& A, uint64_t i) {
+  for (long long c = 0;; c += 2) {
+    __m128i b[2] = {_mm_set_epi64x(c, (long long)i), _mm_set_epi64x(c + 1, (long long)i)};
+    A.enc_k<2>(b);
+    uint64_t l[4]; memcpy(l, b, 32); l[3] &= (1ULL << 60) - 1;
+    if (lt4(l, k::PP)) { memcpy(out.l, l, 32); return; }  // uniform Montgomery representation
+  }
+}
 inline Fpp chi_sum(const std::vector<Fpp>& z, const uint8_t seed[16], int threads) {  // sum chi_i z_i
   const size_t n = z.size(), nch = std::max<size_t>(1, std::min<size_t>(256, n / 4096));
   std::vector<Fpp> part(nch, fe_zero<ModPP>());
+  const Aes128 A(seed);
   parallel_for(nch, threads, [&](size_t lo, size_t hi) {
     for (size_t c = lo; c < hi; c++) {
-      size_t a = n * c / nch, e = n * (c + 1) / nch; Prg g(seed); g.seek(a); uint8_t b[16]; Fpp t;
-      for (size_t i = a; i < e; i++) { g.bytes(b, 16); mul(t, small_fe(b), z[i]); add(part[c], part[c], t); }
+      size_t a = n * c / nch, e = n * (c + 1) / nch; Fpp t, ch;
+      for (size_t i = a; i < e; i++) { chi_elem(ch, A, i); mul(t, ch, z[i]); add(part[c], part[c], t); }
     }
   });
   Fpp s = fe_zero<ModPP>(); for (auto& p : part) add(s, s, p); return s;
 }
-inline Fpp chi_at(const uint8_t seed[16], size_t i) { Prg g(seed); g.seek(i); uint8_t b[16]; g.bytes(b, 16); return small_fe(b); }
+inline Fpp chi_at(const uint8_t seed[16], size_t i) { const Aes128 A(seed); Fpp r; chi_elem(r, A, i); return r; }
 inline void copee_seed(uint8_t s[16], const Bytes& sidv, int g, const uint8_t* part, size_t len) { Hasher h("vole-copee"); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(part, len); h.get(s, 16); }
-inline void chk_hash(uint8_t out[16], const Bytes& sidv, int g, const Fpp& V, const char* label = "vole-eq") { uint8_t b[32]; to_bytes(b, V); Hasher h(label); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(b, 32); h.get(out, 16); }
+inline void chk_hash(uint8_t out[32], const Bytes& sidv, int g, const Fpp& V, const char* label = "vole-eq") { uint8_t b[32]; to_bytes(b, V); Hasher h(label); h.put(sidv.data(), 16); h.put_be((uint32_t)g, 4); h.put(b, 32); h.get(out, 32); }
 
 // ---------------------------------------------------------------- states
 // deviations for the tests (tests/test_vole.cpp); skip_check makes the sender skip its COPEe check
-struct LvoleTamper { long ggm_ot = -1; long d_tree = -1; long copee_u = -1; int xprime_g = -1; int copee_chk_g = -1; long kos_byte = -1; bool skip_check = false; };
+struct LvoleTamper { long ggm_ot = -1; long d_tree = -1; long copee_u = -1; int xprime_g = -1; int copee_chk_g = -1; long kos_byte = -1; bool skip_check = false; long unused_leaf = -1; };
 struct LvoleS {
-  Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam;
+  Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam; VoleAes aes; uint8_t cn[16];  // cn: the receiver's code nonce
   uint8_t s[16]; std::vector<Sc> a; std::vector<Fpp> Dg;
   std::vector<std::vector<Fpp>> Kb;  // per group: the t + 2 base keys (noise values, GGM check mask, COPEe check mask)
   std::vector<std::array<uint8_t, 16>> rho;  // per group: the seed of the COPEe check's coefficients
@@ -254,7 +289,7 @@ struct LvoleS {
   std::vector<Fpp> VS;  // per group: V_S, after V4
 };
 struct LvoleR {
-  Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam;
+  Bytes sidv; LpnCfg cfg; std::vector<LpnGroup> G; LvoleTamper tam; VoleAes aes; uint8_t cn[16];  // cn: the code nonce
   std::vector<std::array<uint8_t, 16>> k0, k1;  // base-OT sender keys
   std::vector<uint8_t> x; std::vector<__m128i> t;  // IKNP
   std::vector<std::vector<uint32_t>> alpha; std::vector<std::vector<Fpp>> beta, Mb;  // per group: noise, base inputs and MACs (t + 2: the noise values, the GGM check mask y*, the COPEe check mask)
@@ -271,7 +306,7 @@ inline int base_choice(const LvoleS& S, uint32_t k) {
 
 // ---------------------------------------------------------------- V1 (S)
 inline Bytes lvole_v1(const Params& prm, const LpnCfg& cfg, Prg& rng, LvoleS& S, const Bytes& sidv, int threads) {
-  S.sidv = sidv; S.cfg = cfg; S.G = lpn_shape(prm, cfg); rng.bytes(S.s, 16);
+  S.sidv = sidv; S.cfg = cfg; S.G = lpn_shape(prm, cfg); S.aes.init(sidv); rng.bytes(S.s, 16);
   S.Dg.resize(prm.n_groups()); for (auto& d : S.Dg) d = rng.field<ModPP>(true);
   const uint32_t nb = base_ot_count(prm);
   S.a.resize(nb); std::vector<std::array<uint8_t, 32>> seeds(nb);
@@ -293,7 +328,7 @@ inline Bytes lvole_v1(const Params& prm, const LpnCfg& cfg, Prg& rng, LvoleS& S,
 
 // ---------------------------------------------------------------- V2 (R)
 inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fpp>& X, Prg& rng, const Bytes& v1, LvoleR& R, const Bytes& sidv, int threads) {
-  R.sidv = sidv; R.cfg = cfg; R.G = lpn_shape(prm, cfg);
+  R.sidv = sidv; R.cfg = cfg; R.G = lpn_shape(prm, cfg); R.aes.init(sidv);
   const uint32_t nb = base_ot_count(prm);
   Reader rd(v1);
   std::vector<Aff> r0(nb), r1(nb);
@@ -318,8 +353,11 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
   R.alpha.assign(ng, {}); R.beta.assign(ng, {}); R.Mb.assign(ng, {}); R.r.assign(ng, {});
   for (int g = 0; g < ng; g++) {
     R.alpha[g].resize(t); R.beta[g].resize(tb);
-    for (int k = 0; k < t; k++) { R.alpha[g][k] = (uint32_t)(rng.u64() % (uint64_t)R.G[g].B); R.beta[g][k] = rng.field<ModPP>(true); }
+    const uint64_t Bg = (uint64_t)R.G[g].B, lim = Bg * (~0ULL / Bg);  // uniform noise positions: reject the top partial block
+    for (int k = 0; k < t; k++) { uint64_t a; do a = rng.u64(); while (a >= lim); R.alpha[g][k] = (uint32_t)(a % Bg); R.beta[g][k] = rng.field<ModPP>(true); }
     R.beta[g][t] = rng.field<ModPP>(); R.beta[g][t + 1] = rng.field<ModPP>();
+    for (int k = 0; k < t; k++)  // tests only: a receiver that punctures leaf B, which no block uses
+      if (R.tam.unused_leaf == (long)g * t + k && (1L << R.G[g].h) > R.G[g].B) R.alpha[g][k] = (uint32_t)R.G[g].B;
   }
   // COPEe: u_{g,i,l} = T0 - T1 + y_l, with T_b = PRF(k_b of OT 128 + 252 g + i, l); M_l = -sum_i 2^i T0
   std::vector<uint8_t> U((size_t)ng * tb * 252 * 32);
@@ -327,7 +365,7 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
   parallel_for((size_t)ng * 252, threads, [&](size_t lo, size_t hi) {
     for (size_t gi = lo; gi < hi; gi++) {
       const int g = (int)(gi / 252), i = (int)(gi % 252); const uint32_t k = 128 + (uint32_t)gi;
-      Prg p0(R.k0[k].data()), p1(R.k1[k].data()); uint8_t b0[48], b1[48];
+      Prg p0(R.k0[k].data(), ot_salt(sidv, k, 0)), p1(R.k1[k].data(), ot_salt(sidv, k, 1)); uint8_t b0[48], b1[48];
       for (int l = 0; l < tb; l++) {
         p0.bytes(b0, 48); p1.bytes(b1, 48); Fpp T0, T1, uu; from_bytes48(T0, b0); from_bytes48(T1, b1);
         sub(uu, T0, T1); add(uu, uu, R.beta[g][l]);
@@ -359,7 +397,7 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
   parallel_for(128, threads, [&](size_t lo, size_t hi) {
     std::vector<uint8_t> g1(nbb);
     for (size_t k = lo; k < hi; k++) {
-      prg_bits(&tcols[k * nbb], nbb, R.k0[k].data()); prg_bits(g1.data(), nbb, R.k1[k].data());
+      prg_bits(&tcols[k * nbb], nbb, R.k0[k].data(), ot_salt(sidv, (uint32_t)k, 0)); prg_bits(g1.data(), nbb, R.k1[k].data(), ot_salt(sidv, (uint32_t)k, 1));
       for (size_t i = 0; i < nbb; i++) u[k * nbb + i] = tcols[k * nbb + i] ^ g1[i] ^ xb[i];
     }
   });
@@ -372,12 +410,13 @@ inline Bytes lvole_v2(const Params& prm, const LpnCfg& cfg, const std::vector<Fp
   { Prg chi(seed); for (size_t j = 0; j < mp; j++) { __m128i c; chi.bytes(&c, 16); if (R.x[j]) xs = _mm_xor_si128(xs, c); clmul_acc(tlo, thi, R.t[j], c); } }
   __m128i tt = gf128_reduce(tlo, thi);
   w.put(&xs, 16); w.put(&tt, 16);
+  rng.bytes(R.cn, 16); w.put(R.cn, 16);  // the code nonce
   // the random inputs r; the derandomization c = x - r travels in V6, after the receiver's check, so that
   // the sender's guess (its reply in V5) cannot depend on it
   R.X = X;
   const long mask = prm.N + prm.lam_link;
   for (int g = 0; g < ng; g++) {
-    uint8_t cs[16]; code_seed(cs, sidv, g); R.r[g].resize(R.G[g].n);
+    uint8_t cs[16]; code_seed(cs, sidv, R.cn, g); R.r[g].resize(R.G[g].n);
     std::vector<Fpp> bt(R.beta[g].begin(), R.beta[g].begin() + t);
     ea_expand_sparse(R.alpha[g], bt, R.G[g].B, R.r[g].data(), R.G[g].n, R.G[g].Nc, cs, cfg.kb, threads);
   }
@@ -427,6 +466,7 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
   const uint8_t* U = rd.take((size_t)ng * tb * 252 * 32);
   const uint8_t* u = rd.take(128 * nbb);
   __m128i xs, tt; memcpy(&xs, rd.take(16), 16); memcpy(&tt, rd.take(16), 16);
+  memcpy(S.cn, rd.take(16), 16);  // the receiver's code nonce
   rd.done();
   std::vector<std::array<uint8_t, 16>> key(nb);  // base-OT keys for S's choices
   parallel_for(nb, threads, [&](size_t lo, size_t hi) {
@@ -438,7 +478,7 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
   std::vector<uint8_t> qcols(128 * nbb);
   parallel_for(128, threads, [&](size_t lo, size_t hi) {
     for (size_t k = lo; k < hi; k++) {
-      prg_bits(&qcols[k * nbb], nbb, key[k].data());
+      prg_bits(&qcols[k * nbb], nbb, key[k].data(), ot_salt(S.sidv, (uint32_t)k, base_choice(S, (uint32_t)k)));
       if (base_choice(S, (uint32_t)k)) for (size_t i = 0; i < nbb; i++) qcols[k * nbb + i] ^= u[k * nbb + i];
     }
   });
@@ -455,7 +495,7 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
   parallel_for((size_t)ng * 252, threads, [&](size_t lo, size_t hi) {
     for (size_t gi = lo; gi < hi; gi++) {
       const int g = (int)(gi / 252), i = (int)(gi % 252); const uint32_t k = 128 + (uint32_t)gi; const int del = base_choice(S, k);
-      Prg p(key[k].data()); uint8_t b[48];
+      Prg p(key[k].data(), ot_salt(S.sidv, k, del)); uint8_t b[48];
       for (int l = 0; l < tb; l++) {
         p.bytes(b, 48); Fpp T; from_bytes48(T, b);
         const size_t idx = ((size_t)g * tb + l) * 252 + i;
@@ -486,12 +526,18 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
       for (size_t k = lo; k < hi; k++) {
         cur.assign(1, seeds[k]);
         for (int l = 0; l < h; l++) {
+          Aes128 A0, A1; S.aes.key(A0, (uint32_t)g, (uint32_t)k, (uint32_t)l, 0); S.aes.key(A1, (uint32_t)g, (uint32_t)k, (uint32_t)l, 1);
           nxt.resize(cur.size() * 2); __m128i s0 = _mm_setzero_si128(), s1 = s0;
-          for (size_t i = 0; i < cur.size(); i++) { ggm_children(cur[i], nxt[2 * i], nxt[2 * i + 1]); s0 = _mm_xor_si128(s0, nxt[2 * i]); s1 = _mm_xor_si128(s1, nxt[2 * i + 1]); }
+          for (size_t i = 0; i < cur.size(); i++) { ggm_children(cur[i], nxt[2 * i], nxt[2 * i + 1], A0, A1); s0 = _mm_xor_si128(s0, nxt[2 * i]); s1 = _mm_xor_si128(s1, nxt[2 * i + 1]); }
           ls0[k * h + l] = s0; ls1[k * h + l] = s1; cur.swap(nxt);
         }
+        Aes128 AL; S.aes.key(AL, (uint32_t)g, (uint32_t)k, 0, 2);
         Fpp sum; set_zero(sum);
-        for (size_t i = 0; i < L; i++) { leaf_field(v[k * L + i], cur[i]); add(sum, sum, v[k * L + i]); }
+        for (size_t i = 0; i < L; i++) { leaf_field(v[k * L + i], cur[i], AL); add(sum, sum, v[k * L + i]); }
+        if (cur.size() > L) {  // psi = leaf_field(XOR of the unused leaves)
+          __m128i xu = _mm_setzero_si128(); for (size_t i = L; i < cur.size(); i++) xu = _mm_xor_si128(xu, cur[i]);
+          Fpp psi; leaf_field(psi, xu, AL); add(sum, sum, psi);
+        }
         dsum[k] = sum;
       }
     });
@@ -499,7 +545,7 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
     for (int k = 0; k < t; k++)
       for (int l = 0; l < h; l++) {
         const size_t j = Gg.ot0 + (size_t)k * h + l;
-        __m128i m0 = _mm_xor_si128(ls0[k * h + l], tccr(j, q[j])), m1 = _mm_xor_si128(ls1[k * h + l], tccr(j, _mm_xor_si128(q[j], Sk)));
+        __m128i m0 = _mm_xor_si128(ls0[k * h + l], tccr(j, q[j], S.aes.tc)), m1 = _mm_xor_si128(ls1[k * h + l], tccr(j, _mm_xor_si128(q[j], Sk), S.aes.tc));
         if (S.tam.ggm_ot == (long)j) m0 = _mm_xor_si128(m0, _mm_set_epi64x(0, 1));
         _mm_storeu_si128((__m128i*)(part + ((size_t)k * h + l) * 32), m0); _mm_storeu_si128((__m128i*)(part + ((size_t)k * h + l) * 32 + 16), m1);
       }
@@ -511,7 +557,7 @@ inline Bytes lvole_v3(const Params& prm, const Bytes& v2, Prg& rng, LvoleS& S, V
     uint8_t cseed[16]; chk_seed(cseed, S.sidv, g, part, Gg.v3len);
     copee_seed(S.rho[g].data(), S.sidv, g, part, Gg.v3len);
     sub(S.AS[g], chi_sum(v, cseed, threads), Kb[g][t]);
-    uint8_t es[16]; code_seed(es, S.sidv, g);
+    uint8_t es[16]; code_seed(es, S.sidv, S.cn, g);
     std::vector<Fpp> Kg(Gg.n);
     ea_expand_dense(v, Kg.data(), Gg.n, es, S.cfg.kb, threads);
     std::vector<Fpp>().swap(v);
@@ -547,19 +593,25 @@ inline Bytes lvole_v4(const Params& prm, const Bytes& v3, LvoleR& R, VoleR& out,
           const int b = (int)((al >> (h - 1 - l)) & 1), side = 1 - b;
           const size_t j = Gg.ot0 + k * h + l;
           __m128i msg = _mm_loadu_si128((const __m128i*)(part + (k * h + l) * 32 + 16 * side));
-          msg = _mm_xor_si128(msg, tccr(j, R.t[j]));  // the level sum of side 1 - b
+          msg = _mm_xor_si128(msg, tccr(j, R.t[j], R.aes.tc));  // the level sum of side 1 - b
+          Aes128 A0, A1; R.aes.key(A0, (uint32_t)g, (uint32_t)k, (uint32_t)l, 0); R.aes.key(A1, (uint32_t)g, (uint32_t)k, (uint32_t)l, 1);
           nxt.assign(cur.size() * 2, _mm_setzero_si128());
           __m128i known = _mm_setzero_si128();
           for (size_t i = 0; i < cur.size(); i++) {
             if (i == p) continue;
-            ggm_children(cur[i], nxt[2 * i], nxt[2 * i + 1]);
+            ggm_children(cur[i], nxt[2 * i], nxt[2 * i + 1], A0, A1);
             known = _mm_xor_si128(known, nxt[2 * i + side]);
           }
           nxt[2 * p + side] = _mm_xor_si128(msg, known);
           p = 2 * p + b; cur.swap(nxt);
         }
+        Aes128 AL; R.aes.key(AL, (uint32_t)g, (uint32_t)k, 0, 2);
         Fpp sum; set_zero(sum);
-        for (size_t i = 0; i < L; i++) { if (i == al) continue; leaf_field(wv[k * L + i], cur[i]); add(sum, sum, wv[k * L + i]); }
+        for (size_t i = 0; i < L; i++) { if (i == al) continue; leaf_field(wv[k * L + i], cur[i], AL); add(sum, sum, wv[k * L + i]); }
+        if (cur.size() > L) {  // psi from the unused leaves, all known since al < B
+          __m128i xu = _mm_setzero_si128(); for (size_t i = L; i < cur.size(); i++) xu = _mm_xor_si128(xu, cur[i]);
+          Fpp psi; leaf_field(psi, xu, AL); add(sum, sum, psi);
+        }
         Fpp d; if (!from_bytes(d, part + (size_t)t * h * 32 + k * 32)) { bad[k] = 1; continue; }
         Fpp wa; sub(wa, R.Mb[g][k], d); sub(wa, wa, sum); wv[k * L + al] = wa;  // = v_alpha + beta Delta
       }
@@ -580,7 +632,7 @@ inline Bytes lvole_v4(const Params& prm, const Bytes& v3, LvoleR& R, VoleR& out,
       for (int l = 0; l <= t; l++) { Fpp rho = pr.field<ModPP>(); mul(tq, rho, R.beta[g][l]); add(yc, yc, tq); mul(tq, rho, R.Mb[g][l]); add(mc, mc, tq); }
       if (R.tam.copee_chk_g == g) add(yc, yc, fe_u64<ModPP>(1));
       w.field(yc); w.field(mc); }
-    uint8_t es[16]; code_seed(es, R.sidv, g);
+    uint8_t es[16]; code_seed(es, R.sidv, R.cn, g);
     std::vector<Fpp> Mg(Gg.n);
     ea_expand_dense(wv, Mg.data(), Gg.n, es, R.cfg.kb, threads);
     const std::vector<int> P = prm.group_positions(g);
@@ -613,15 +665,15 @@ inline void lvole_check(const Params& prm, const Bytes& v4, LvoleS& S) {
   }
   rd.done();
 }
-// V5 (S): H(V_S) per group
+// V5 (S): the 256-bit H(V_S) per group
 inline Bytes lvole_v5(const Params& prm, const LvoleS& S) {
-  Writer w; for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, S.sidv, g, S.VS[g]); w.put(h, 16); }
+  Writer w; for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[32]; chk_hash(h, S.sidv, g, S.VS[g]); w.put(h, 32); }
   return w.b;
 }
 // V5 received (R): before the receiver sends anything computed from its MACs, LPN outputs or inputs (V6, M2)
 inline void lvole_confirm(const Params& prm, const Bytes& v5, LvoleR& R) {
   Reader rd(v5);
-  for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[16]; chk_hash(h, R.sidv, g, R.VR[g]); if (memcmp(h, rd.take(16), 16)) throw Abort("receiver: VOLE consistency check failed"); }
+  for (int g = 0; g < prm.n_groups(); g++) { uint8_t h[32]; chk_hash(h, R.sidv, g, R.VR[g]); if (memcmp(h, rd.take(32), 32)) throw Abort("receiver: VOLE consistency check failed"); }
   rd.done();
   R.confirmed = true;
 }

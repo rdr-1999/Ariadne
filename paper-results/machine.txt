@@ -41,8 +41,8 @@ Vulnerability Tsa:                       Vulnerable: Clear CPU buffers attempted
 Vulnerability Tsx async abort:           Not affected
 Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspace
                total        used        free      shared  buff/cache   available
-Mem:             251           3         161           0          86         245
+Mem:             251           3          87           0         160         245
 Swap:             15           0          15
-g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0
 OpenSSL 3.0.2 15 Mar 2022 (Library: OpenSSL 3.0.2 15 Mar 2022)
 none

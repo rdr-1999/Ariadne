@@ -64,7 +64,7 @@ struct Dleq { int j, k, l, bb; };
 
 struct Params {
   static const int RHO = 16, FIS_B = 8, FIS_T = 13;  // Fischlin: repetitions, zero bits, challenge bits
-  static const int TAU = 16, HC = 16;                // tag bytes, edge-hash bytes
+  static const int TAU = 32, HC = 16;                // tag bytes (256 bits: collision-resistant tags keep the cap M'), edge-hash bytes
   int d, u; uint64_t delta; long N, M; bool full;
   int L_top, m, L_max, n_pos, cw, lam_link, beta, n_c;
   std::vector<uint64_t> radii;  // the allowed radii R, increasing, delta = radii.back()

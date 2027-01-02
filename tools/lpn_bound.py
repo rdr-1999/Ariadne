@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Linear tests against the dual-LPN VOLE of src/vole.h (Appendix "Choosing the LPN Parameters").
+"""Linear tests against the dual-LPN VOLE of src/vole.h (Appendix A of the paper, "Choosing the LPN Parameters").
 
 One key group: n outputs, a code of length n' >= 4n, t = t_lpn noise blocks of n'/t positions.
 Output k is sum_l gamma_{k,l} A[pi_{k,l}], l < omega, where A holds the prefix sums of the input,

@@ -1,0 +1,8 @@
+nohup: ignoring input
+N=256 vole=lpn MB=6.161 measured=0.961 s model=0.959 s bw=10000000000 ok
+N=4096 vole=lpn MB=26.094 measured=6.245 s model=6.240 s bw=10000000000 ok
+N=4096 vole=dealer MB=13.633 measured=5.405 s model=5.404 s bw=10000000000 ok
+N=256 vole=lpn MB=6.161 measured=1.576 s model=1.522 s bw=400000000 ok
+N=4096 vole=lpn MB=26.094 measured=7.735 s model=7.197 s bw=400000000 ok
+N=4096 vole=dealer MB=13.633 measured=6.204 s model=5.880 s bw=400000000 ok
+results in results/net.txt

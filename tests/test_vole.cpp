@@ -1,6 +1,7 @@
 // The LPN-based F_bVOLE (src/vole.h): correlations on every instance and position, the key groups,
 // sessions on top of it, and tampering by either party, where every run must either abort or end
 // with correct correlations.
+#include <set>
 #include <cstdio>
 #include "../src/session.h"
 #include "../src/vole.h"
@@ -100,8 +101,78 @@ static void test_ea() {
   printf("[ea] one reduction per output matches the term-by-term sum (2000 sums, up to 1000 terms); dense and sparse encodings match the reference: %s\n", bad ? "NO" : "yes");
 }
 
+// A receiver whose GGM choice bits point at a leaf outside the block (index B < 2^h) learns every used leaf.
+// Without psi, d + (sum of the used leaves) would be the sender's COPEe key K_beta, and Delta_g would follow
+// from M_beta = K_beta + beta Delta_g. With psi, neither that sum nor its completion with the unused leaves
+// that the receiver knows gives K_beta.
+static void test_unused_leaf() {
+  LpnCfg small; small.t = 16;
+  const Params prm(2, 32, 32, 40, 40, {}, 0, -1, true, 16);
+  std::vector<Pt> W, Q; gen_sets(prm, 78, W, Q);
+  Prg rx(9); Receiver tmp(prm, W, rx, 1); std::vector<Fpp> X = tmp.vole_inputs();
+  const auto G = lpn_shape(prm, small);
+  CHECK((1L << G[0].h) > G[0].B);  // the case that needs psi
+  int leaked = 0, trials = 8;
+  for (int it = 0; it < trials; it++) {
+    const int k = (it * 5) % small.t;
+    Prg rS(1100 + it), rR(1200 + it); Bytes sidv(16); rS.bytes(sidv.data(), 16);
+    LvoleS S; LvoleR R; VoleS vs; R.tam.unused_leaf = k;
+    Bytes v1 = lvole_v1(prm, small, rS, S, sidv, 2);
+    Bytes v2 = lvole_v2(prm, small, X, rR, v1, R, sidv, 2);
+    Bytes v3 = lvole_v3(prm, v2, rS, S, vs, 2);
+    const LpnGroup& Gg = R.G[0]; const int h = Gg.h; const size_t L = (size_t)Gg.B; const uint32_t al = R.alpha[0][k];
+    CHECK(al == L);
+    const uint8_t* part = v3.data() + Gg.v3off;
+    std::vector<__m128i> cur(1, _mm_setzero_si128()), nxt; size_t p = 0;  // the receiver's reconstruction, as in lvole_v4
+    for (int l = 0; l < h; l++) {
+      const int b = (int)((al >> (h - 1 - l)) & 1), side = 1 - b; const size_t j = Gg.ot0 + (size_t)k * h + l;
+      __m128i msg = _mm_xor_si128(_mm_loadu_si128((const __m128i*)(part + ((size_t)k * h + l) * 32 + 16 * side)), tccr(j, R.t[j], R.aes.tc));
+      Aes128 A0, A1; R.aes.key(A0, 0, (uint32_t)k, (uint32_t)l, 0); R.aes.key(A1, 0, (uint32_t)k, (uint32_t)l, 1);
+      nxt.assign(cur.size() * 2, _mm_setzero_si128()); __m128i known = _mm_setzero_si128();
+      for (size_t i = 0; i < cur.size(); i++) { if (i == p) continue; ggm_children(cur[i], nxt[2 * i], nxt[2 * i + 1], A0, A1); known = _mm_xor_si128(known, nxt[2 * i + side]); }
+      nxt[2 * p + side] = _mm_xor_si128(msg, known); p = 2 * p + b; cur.swap(nxt);
+    }
+    Aes128 AL; R.aes.key(AL, 0, (uint32_t)k, 0, 2);
+    Fpp sum = fe_zero<ModPP>(), lf; for (size_t i = 0; i < L; i++) { leaf_field(lf, cur[i], AL); add(sum, sum, lf); }
+    __m128i xu = _mm_setzero_si128(); for (size_t i = L; i < cur.size(); i++) if (i != al) xu = _mm_xor_si128(xu, cur[i]);
+    Fpp d; CHECK(from_bytes(d, part + (size_t)small.t * h * 32 + (size_t)k * 32));
+    Fpp k1, k2; add(k1, d, sum); leaf_field(lf, xu, AL); add(k2, k1, lf);
+    leaked += eq(k1, S.Kb[0][k]) || eq(k2, S.Kb[0][k]);
+  }
+  CHECK(leaked == 0);
+  printf("[unused leaf] R punctures leaf B of a tree (B = %ld of %ld leaves): K_beta recovered in %d/%d runs\n", G[0].B, 1L << G[0].h, leaked, trials);
+}
+
+// The 128-bit keying of the VOLE's AES: every (group, tree, level, use) of a session gets its own key, the
+// keys of two sessions differ, and the base-OT expansions get distinct salts (Section 8 of the paper).
+static void test_keying() {
+  const Params prm(2, 32, 32, 1L << 12, 1L << 12, {}, 0, -1, true, 16);
+  const auto G = lpn_shape(prm, LpnCfg());
+  Bytes sa(16, 0x11), sb(16, 0x22); VoleAes A, B; A.init(sa); B.init(sb);
+  std::set<std::string> keys; size_t n = 0; int clash = 0;
+  for (int g = 0; g < prm.n_groups(); g++)
+    for (int k = 0; k < 128; k++)
+      for (int l = 0; l < G[g].h; l++)
+        for (int u = 0; u < 3; u++) {
+          if (u == 2 && l) continue;
+          for (const VoleAes* V : {&A, &B}) {
+            Aes128 a; V->key(a, (uint32_t)g, (uint32_t)k, (uint32_t)l, (uint32_t)u);
+            keys.insert(std::string((const char*)&a.rk[0], 16)); n++;
+          }
+        }
+  clash += (int)(n - keys.size());
+  std::set<uint64_t> salts; size_t ns = 0;
+  for (uint32_t k = 0; k < base_ot_count(prm); k++) for (int b = 0; b < 2; b++) { salts.insert(ot_salt(sa, k, b)); ns++; }
+  clash += (int)(ns - salts.size());
+  uint8_t key[16] = {7}, o1[64], o2[64]; Prg p1(key, ot_salt(sa, 5, 0)), p2(key, ot_salt(sa, 6, 0)); p1.bytes(o1, 64); p2.bytes(o2, 64);
+  CHECK(clash == 0 && memcmp(o1, o2, 64) != 0);
+  printf("[keying] %zu GGM and leaf keys over two sessions and %zu base-OT salts at N = 2^12, w = 16: all distinct\n", n, ns);
+}
+
 int main() {
   test_ea();
+  test_unused_leaf();
+  test_keying();
   struct Cfg { Params prm; LpnCfg cfg; };
   LpnCfg small; small.t = 16;
   LpnCfg tiny; tiny.t = 8;

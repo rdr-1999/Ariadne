@@ -212,7 +212,7 @@ def f_max_of(delta, Lam, L_top):
 # ---------------------------------------------------------------- S3 parameters and derived structure
 class Params:
     RHO, FIS_B, FIS_T = 16, 8, 13                  # Fischlin: repetitions, zero bits, challenge bits
-    TAU, HC = 16, 16                               # tag bytes, edge-hash bytes
+    TAU, HC = 32, 16                               # tag bytes (256-bit tags keep the cap), edge-hash bytes
 
     def __init__(self, d, u, delta, N, M, Lam=None, beta=None, lam_link=None, full=True, w=1, radii=None):
         assert 1 <= w <= u
@@ -591,13 +591,14 @@ def link_statements(prm, A, xs, Ms, D, E, sid, T2, m3hash):
     """Canonical list of Sigma statements. Each statement = list of equations
     (bases [(point, witness index, sign)], public point). Also returns the link coefficients."""
     stmts, keys = [], []
-    gl = H("link-coef", sid + T2 + m3hash, 16 * prm.lam_link * prm.n_pos)
+    CB = 18                                        # 144-bit coefficients
+    gl = H("link-coef", sid + T2 + m3hash, CB * prm.lam_link * prm.n_pos)
     glink = {}
     for t in range(prm.n_pos):                     # link of position t, batched over the x = 1 instances
         S1 = [s for s in range(prm.lam_link) if xs[s, t] == 1]
         for s in range(prm.lam_link):
-            o = 16 * (t * prm.lam_link + s)
-            glink[s, t] = mpz(b2i(gl[o:o + 16]))
+            o = CB * (t * prm.lam_link + s)
+            glink[s, t] = mpz(b2i(gl[o:o + CB]))
         C1 = msm([(A[s, t][0], glink[s, t]) for s in S1])
         C2 = msm([(A[s, t][1], glink[s, t]) for s in S1])
         Gs = GT.mul(sum(glink[s, t] * theta_pow(Ms[s, t]) for s in S1) % p)
@@ -606,12 +607,12 @@ def link_statements(prm, A, xs, Ms, D, E, sid, T2, m3hash):
                       ([(D[t][1], 0, 1)], D[t][0])])
         keys.append(("K", t))
     n_gam = sum(1 << l for (j, k, l, bb) in prm.dleq)
-    gs = H("dleq-coef", sid + T2 + m3hash, 16 * n_gam)
+    gs = H("dleq-coef", sid + T2 + m3hash, CB * n_gam)
     gi = 0
     for (j, k, l, bb) in prm.dleq:                 # DLEQ tree batches
         st, w = prm.segs[k]
         tree = E[j, k]
-        gam = [b2i(gs[16 * (gi + x):16 * (gi + x + 1)]) for x in range(1 << l)]
+        gam = [b2i(gs[CB * (gi + x):CB * (gi + x + 1)]) for x in range(1 << l)]
         gi += 1 << l
         P = msm([(tree[l][x], gam[x]) for x in range(1 << l)])
         Qp = msm([(tree[l + 1][2 * x + bb], gam[x]) for x in range(1 << l)])

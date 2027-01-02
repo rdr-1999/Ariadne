@@ -44,6 +44,10 @@ inline Fpp bit_challenge(const Bytes& sid, const uint8_t* seed, int t) {
   Hasher h("bitchk"); h.put(sid.data(), 32); h.put(seed, 16); h.put_be((uint64_t)t, 2); return hash_to_field<ModPP>(h);
 }
 ARI_INLINE Sc sc_from_bytes16(const uint8_t* b) { Sc s = {{0, 0, 0, 0}}; for (int i = 0; i < 16; i++) s.l[(15 - i) / 8] |= (uint64_t)b[i] << (8 * ((15 - i) % 8)); return s; }
+// a batching coefficient of the link and tree statements: 18 big-endian bytes, uniform in [0, 2^144), so that
+// the 3n statements of a session fail together with probability at most 3n 2^-144 per oracle answer
+constexpr int COEF_BYTES = 18;
+inline Sc sc_coef(const uint8_t* b) { Sc s = {{0, 0, 0, 0}}; for (int i = 0; i < COEF_BYTES; i++) s.l[(COEF_BYTES - 1 - i) / 8] |= (uint64_t)b[i] << (8 * ((COEF_BYTES - 1 - i) % 8)); return s; }
 inline Fp fp_of_sc(const Sc& s) { Fp r; from_canon(r, s.l); return r; }  // s < 2^255 may exceed p only for 16-byte inputs, never here
 
 // ---------------------------------------------------------------- Sigma statements (link and tree)
@@ -58,10 +62,10 @@ inline std::vector<Stmt> link_statements(const Params& prm, const std::vector<Af
                                          const Bytes& sid, const Bytes& T2, const uint8_t* m3hash, int threads, std::vector<Sc>* glink_out) {
   const int lam = prm.lam_link, n = prm.n_pos;
   std::vector<Stmt> st(n + prm.dleq.size());
-  Bytes gl((size_t)16 * lam * n);
+  Bytes gl((size_t)COEF_BYTES * lam * n);
   { Hasher h("link-coef"); h.put(sid.data(), 32); h.put(T2.data(), 32); h.put(m3hash, 32); h.get(gl.data(), gl.size()); }
   std::vector<Sc> glink((size_t)lam * n);
-  for (int t = 0; t < n; t++) for (int s = 0; s < lam; s++) glink[(size_t)s * n + t] = sc_from_bytes16(&gl[16 * ((size_t)t * lam + s)]);
+  for (int t = 0; t < n; t++) for (int s = 0; s < lam; s++) glink[(size_t)s * n + t] = sc_coef(&gl[COEF_BYTES * ((size_t)t * lam + s)]);
   const Aff G = g_aff(), Hh = h_aff();
   parallel_for((size_t)n, threads, [&](size_t b, size_t e) {
     for (size_t t = b; t < e; t++) {
@@ -72,14 +76,14 @@ inline std::vector<Stmt> link_statements(const Params& prm, const std::vector<Af
         P0.push_back(A0[i]); P1.push_back(A1[i]); k.push_back(glink[i]);
         Fp tm = theta()(Ms[i]), g = fp_of_sc(glink[i]); mul(tm, tm, g); add(gsum, gsum, tm);
       }
-      Aff C1 = msm_aff(P0, k, 128), C2 = msm_aff(P1, k, 128);
+      Aff C1 = msm_aff(P0, k), C2 = msm_aff(P1, k);
       Aff Gs = fb_g().mul_aff(sc_of(gsum));
       Stmt& S = st[t]; S.nw = 2;
       S.eqs = {Eq{{{G, 1}}, C1}, Eq{{{Gs, 0}, {Hh, 1}}, C2}, Eq{{{D[2 * t + 1], 0}}, D[2 * t]}};
     }
   });
   size_t n_gam = 0; for (auto& q : prm.dleq) n_gam += (size_t)1 << q.l;
-  Bytes gs(16 * n_gam);
+  Bytes gs(COEF_BYTES * n_gam);
   { Hasher h("dleq-coef"); h.put(sid.data(), 32); h.put(T2.data(), 32); h.put(m3hash, 32); h.get(gs.data(), gs.size()); }
   std::vector<size_t> off(prm.dleq.size()); { size_t gi = 0; for (size_t q = 0; q < prm.dleq.size(); q++) { off[q] = gi; gi += (size_t)1 << prm.dleq[q].l; } }
   parallel_for(prm.dleq.size(), threads, [&](size_t b, size_t e) {
@@ -88,10 +92,10 @@ inline std::vector<Stmt> link_statements(const Params& prm, const std::vector<Af
       size_t L = (size_t)1 << dq.l;
       std::vector<Aff> Pp(L), Qq(L); std::vector<Sc> gam(L);
       for (size_t x = 0; x < L; x++) {
-        gam[x] = sc_from_bytes16(&gs[16 * (off[q] + x)]);
+        gam[x] = sc_coef(&gs[COEF_BYTES * (off[q] + x)]);
         Pp[x] = tree(dq.j, dq.k, dq.l, (uint32_t)x); Qq[x] = tree(dq.j, dq.k, dq.l + 1, (uint32_t)(2 * x + dq.bb));
       }
-      Aff P = msm_aff(Pp, gam, 128), Qp = msm_aff(Qq, gam, 128);
+      Aff P = msm_aff(Pp, gam), Qp = msm_aff(Qq, gam);
       int t = prm.pos(prm.segs[dq.k].first + dq.l, dq.j);
       Stmt& S = st[n + q]; S.nw = 1;
       S.eqs = {Eq{{{G, 0}}, D[2 * t + dq.bb]}, Eq{{{P, 0}}, Qp}};

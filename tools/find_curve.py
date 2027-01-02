@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce the search that produced Ariadne's curve (paper, appendix "Curve Parameters").
+"""Reproduce the search that produced Ariadne's curve (paper, Appendix B, "Curve Parameters").
 
 The search is deterministic. It draws 255-bit candidates q from Python's Mersenne Twister seeded
 with 7 (random.Random(7)), sets the top bit and moves q to the class 7 mod 12 (q = 1 mod 3 for

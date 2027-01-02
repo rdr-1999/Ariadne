@@ -119,14 +119,17 @@ inline void os_random(void* p, size_t n) {
 // AES-128-CTR stream; seeded from the OS unless a seed is given (tests use fixed seeds)
 struct Prg {
   Aes128 aes;
+  uint64_t hi = 0x41524941444e45ULL;  // upper half of every counter block: a fixed label, or a per-instance salt
   uint64_t ctr = 0;
   uint8_t buf[128]; size_t avail = 0;
   Prg() { uint8_t k[16]; os_random(k, 16); aes.set_key(k); }
   explicit Prg(const uint8_t seed[16]) : aes(seed) {}
+  // a salted stream: distinct salts keep a search over 128-bit seeds from testing several instances at once
+  Prg(const uint8_t seed[16], uint64_t salt) : aes(seed), hi(salt) {}
   explicit Prg(uint64_t seed) { uint8_t k[16] = {0}; memcpy(k, &seed, 8); k[15] = 0xa5; aes.set_key(k); }
   void refill() {
     __m128i b[8];
-    for (int j = 0; j < 8; j++) b[j] = _mm_set_epi64x(0x41524941444e45ULL, (long long)(ctr + j));
+    for (int j = 0; j < 8; j++) b[j] = _mm_set_epi64x((long long)hi, (long long)(ctr + j));
     ctr += 8; aes.enc_k<8>(b);
     for (int j = 0; j < 8; j++) _mm_storeu_si128((__m128i*)(buf + 16 * j), b[j]);
     avail = 128;
@@ -136,7 +139,7 @@ struct Prg {
     while (n) {
       if (!avail && n >= 128) {  // whole refills straight into the output (the same stream)
         __m128i b[8];
-        for (int j = 0; j < 8; j++) b[j] = _mm_set_epi64x(0x41524941444e45ULL, (long long)(ctr + j));
+        for (int j = 0; j < 8; j++) b[j] = _mm_set_epi64x((long long)hi, (long long)(ctr + j));
         ctr += 8; aes.enc_k<8>(b);
         for (int j = 0; j < 8; j++) _mm_storeu_si128((__m128i*)(o + 16 * j), b[j]);
         o += 128; n -= 128; continue;
